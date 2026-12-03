@@ -23,15 +23,17 @@ class Laboratory(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False)
     info = db.Column(db.String(200), nullable=False)
-    services = db.relationship('LabService', backref='laboratory')
-    inquiries = db.relationship('Inquiry', backref='laboratory')
+    pages = db.relationship('Page', backref='laboratory', lazy=True)
+    lab_inquiries = db.relationship('Inquiry', backref='laboratory', lazy=True)
+    
     branches = db.relationship('Branch', backref='laboratory', lazy=True)
+    lab_services = db.relationship('LabService', backref='laboratory', lazy=True)
     subscription = db.relationship(
     "Subscription",
     back_populates="laboratory",
     uselist=False,
 )
-
+Lab = Laboratory
 
 class Branch(db.Model):
     __tablename__ = "branches"
@@ -45,28 +47,21 @@ class Branch(db.Model):
 
 
 class LabService(db.Model):
-    __tablename__ = 'labservices'
-    id = db.Column(db.Integer, primary_key=True)
-    laboratory_id = db.Column(db.Integer, db.ForeignKey('laboratory.id'), nullable=False)
-    name = db.Column(db.String(100), nullable=False)
-    description = db.Column(db.Text)
-    price = db.Column(db.Float, nullable=False)
-    patient_instructions= db.Column(db.Text)
-    durations = db.Column(db.String(100))
-    keywords = db.Column(db.Text)
-    alias_names= db.Column(db.Text)
-    sample_type = db.Column(db.String(100))
-    search_text = db.Column(db.Text)
-    is_active = db.Column(db.Boolean, default=True)
-    created_at = db.Column(
-        db.DateTime,
-        default=lambda: datetime.now(timezone.utc)
-    )
-    updated_at = db.Column(
-        db.DateTime,
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc)
-    )
+    __tablename__ = 'lab_services'
+    id = db.Column(db.Integer, primary_key=True) # Incremental ID
+    laboratory_id = db.Column(
+        db.Integer,
+        db.ForeignKey('laboratory.id'),
+        nullable=False
+    ) # Foreign Key linking to Laboratory
+    name = db.Column(db.String(100), nullable=False,unique=True) # Name of the service (used for agent prompt and search)
+    price = db.Column(db.Float, nullable=False) # Price of the test (used for agent prompt)
+    duration = db.Column(db.Integer) # AI generation field for agent prompt
+    patient_instructions = db.Column(db.TEXT, nullable=True) # Instructions for the patient regarding the test (used for agent prompt)
+    description = db.Column(db.TEXT, nullable=True) # Description of the test (used for agent prompt and RAG search)
+    alias_name = db.Column(db.JSON, nullable=True) # List of alias names for the test (used for agent and search)
+    keywords = db.Column(db.JSON, nullable=True) # List of keywords for the test (used for agent and search)
+    sample_type = db.Column(db.String(100)) # Sample type required for the test (used for agent prompt)
 
 
 
@@ -81,7 +76,11 @@ class Platform(db.Model):
 class Inquiry(db.Model):
     __tablename__ = 'inquiries'
     id = db.Column(db.Integer, primary_key=True) # Incremental ID
-    laboratory_id = db.Column(db.Integer, db.ForeignKey('laboratories.id'), nullable=False) # Foreign Key linking to Laboratory
+    laboratory_id = db.Column(
+        db.Integer,
+        db.ForeignKey('laboratory.id'),
+        nullable=False
+    ) # Foreign Key linking to Laboratory
     prescription_img = db.Column(db.String(255), nullable=True) # Path/URL of the prescription image sent by the patient
     status = db.Column(db.Enum(Status), default=Status.PENDING) # Status of the inquiry
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc)) # Timestamp when saved to DB
