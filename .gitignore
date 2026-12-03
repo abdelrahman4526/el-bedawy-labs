@@ -1,0 +1,58 @@
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Flask
+instance/
+.flaskenv
+
+# Local Database
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+logs/
+
+# Uploaded Files
+uploads/
+static/uploads/
+
+# Credentials
+credentials.json
+service_account.json
+*.pem
+*.key
+
+# Redis
+dump.rdb
+
+# Testing Cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Docker Local Data
+postgres_data/
+redis_data/
