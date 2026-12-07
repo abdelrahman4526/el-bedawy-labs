@@ -12,8 +12,8 @@ from platforms.waha.parser import parse_waha_message
 from schemas.incoming_message import IncomingMessage
 from services.shared.subscription_service import SubscriptionService
 from services.domain.page_service import PageService
-from services.messaging.client_service import ClientService
-from services.messaging.message_service import MessageService
+from services.messaging.client_services import ClientService
+from services.messaging.message_services import MessageService
 from services.messaging.redis_queue import get_redis_client, enqueue_message
 from notification_center import send_production_alert
 from config import Config

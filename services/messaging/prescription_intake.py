@@ -1,7 +1,10 @@
 import logging
+import math
 import os
 import uuid
 from typing import Optional, Tuple
+
+from flask import current_app
 
 from services.messaging.ocr_service import analyze_prescription_image
 from services.domain.inquiry_service import InquiryService
@@ -30,9 +33,9 @@ def _detect_image_extension(image_bytes: bytes) -> Optional[str]:
     for signature, extension in _IMAGE_SIGNATURES:
         if image_bytes.startswith(signature):
             return extension
-    # WEBP needs a two-part check: RIFF header AND "WEBP" at bytes 8-16,
+    # WEBP needs a two-part check: RIFF header AND "WEBP" at bytes 8-12,
     # otherwise any other RIFF-based format (e.g. WAV, AVI) would false-match.
-    if image_bytes.startswith(b"RIFF") and len(image_bytes) >= 16 and b"WEBP" in image_bytes[8:16]:
+    if image_bytes.startswith(b"RIFF") and len(image_bytes) >= 16 and image_bytes[8:12] == b"WEBP":
         return "webp"
     return None
 
@@ -46,29 +49,30 @@ def _looks_like_valid_image(image_bytes: bytes) -> bool:
 
 def _save_prescription_image(image_bytes: bytes, sender_id: str) -> Tuple[str, str]:
     """Writes image bytes to disk with their real extension and returns (filename, absolute_path)."""
-    # Navigate up 3 levels: services/messaging/prescription_intake.py -> services/messaging -> services -> project root
-    project_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    uploads_dir = os.path.join(project_dir, "static", "uploads")
-    os.makedirs(uploads_dir, exist_ok=True)
+    # Private prescription storage; independent of the chat attachment lifecycle.
+    uploads_dir = os.path.abspath(current_app.config.get("PRESCRIPTION_UPLOAD_ROOT")
+                                 or os.path.join(current_app.instance_path, "prescriptions"))
+    os.makedirs(uploads_dir, mode=0o700, exist_ok=True)
 
-    extension = _detect_image_extension(image_bytes) or "jpg"
+    extension = _detect_image_extension(image_bytes)
+    if not extension:
+        raise ValueError("Unsupported prescription image")
     filename = f"{uuid.uuid4().hex}.{extension}"
     image_path = os.path.join(uploads_dir, filename)
-    with open(image_path, "wb") as f:
+    with open(image_path, "xb") as f:
         f.write(image_bytes)
 
     logger.info(
         "[PRESCRIPTION INTAKE] Saved Image: %s | sender_id=%s",
         image_path, sender_id,
     )
-    trace_logger.step(
-        "Prescription Image Ingested",
-        input_data={
-            "sender_id": sender_id,
-            "image_path": image_path,
-            "bytes_len": len(image_bytes),
-        },
-    )
+    try:
+        trace_logger.step(
+            "Prescription Image Ingested",
+            input_data={"sender_id": sender_id, "bytes_len": len(image_bytes)},
+        )
+    except Exception:
+        logger.exception("[PRESCRIPTION INTAKE] Trace failed")
     return filename, image_path
 
 
@@ -115,18 +119,20 @@ def _determine_prescription_pending(ocr_result) -> bool:
     """Returns True if prescription requires manual doctor review due to low confidence."""
     if not ocr_result.tests:
         return True
-    return any(test.confidence < 0.85 for test in ocr_result.tests)
+    return any(not math.isfinite(test.confidence) or not 0.85 <= test.confidence <= 1.0
+               for test in ocr_result.tests)
 
 
 def _save_inquiry_record(message, page, filename: str, ocr_result, pending: bool) -> float:
     """Persists prescription inquiry in DB and returns min_confidence score."""
     inquiry_service = InquiryService()
-    min_confidence = min((t.confidence for t in ocr_result.tests), default=0.0)
+    min_confidence = min((t.confidence if math.isfinite(t.confidence) and 0 <= t.confidence <= 1
+                          else 0.0 for t in ocr_result.tests), default=0.0)
     services_mentioned = ", ".join(t.name for t in ocr_result.tests) if ocr_result.tests else None
     comes_from = f"{message.platform_name}:{message.sender_id}:{message.page_id}"
 
     inquiry_result = inquiry_service.save_inquiry(
-        laboratory_id=page.laboratory_id if page else 1,
+        laboratory_id=page.laboratory_id,
         phone_number="",
         comes_from=comes_from,
         prescription_img=filename,
@@ -136,17 +142,22 @@ def _save_inquiry_record(message, page, filename: str, ocr_result, pending: bool
         status=Status.PENDING if pending else Status.REVIEWED,
     )
 
+    if not inquiry_result or not inquiry_result.success or not inquiry_result.inquiry:
+        raise RuntimeError("Prescription inquiry could not be saved")
+
     logger.info(
         "[PRESCRIPTION INQUIRY SAVED] Inquiry ID: %s | Status: %s",
         inquiry_result.inquiry.id if inquiry_result and inquiry_result.inquiry else "None",
         Status.PENDING.value if pending else Status.REVIEWED.value,
     )
-    trace_logger.log_db_operation(
-        "save_inquiry",
-        "inquiries",
-        success=True,
-        extra={"status": Status.PENDING.value if pending else Status.REVIEWED.value, "min_confidence": min_confidence},
-    )
+    try:
+        trace_logger.log_db_operation(
+            "save_inquiry", "inquiries", success=True,
+            extra={"status": Status.PENDING.value if pending else Status.REVIEWED.value,
+                   "min_confidence": min_confidence},
+        )
+    except Exception:
+        logger.exception("[PRESCRIPTION INTAKE] DB trace failed")
 
     # Send email alert for pending prescriptions (best-effort, won't block main flow)
     if pending and inquiry_result and inquiry_result.inquiry:
@@ -210,12 +221,25 @@ def _image_result(status: str, ocr_result=None) -> dict:
     return {"status": status, "tests": tests, "offers": offers}
 
 
+def _safe_alert(**kwargs) -> None:
+    try:
+        send_production_alert(**kwargs)
+    except Exception:
+        logger.exception("[PRESCRIPTION INTAKE] Production alert failed")
+
+
 def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
     """
-    Ingests prescription image bytes, performs OCR analysis, deducts 2 subscription units,
-    and returns {"mode": "agent", "text": "...", "ocr_usage": {...}} for debounce buffer.
+    Processes already-downloaded image bytes, bills OCR once, and routes the result.
+    Chat attachments are managed by MessageService; only saved inquiries keep a
+    separate private prescription image for the doctor-review workflow.
     """
+    image_path = None
+    retain_image = False
     try:
+        if not page or page.laboratory_id is None:
+            raise ValueError("Missing laboratory for prescription intake")
+
         if not _looks_like_valid_image(image_bytes):
             logger.error(
                 "[PRESCRIPTION INTAKE] Received invalid/corrupt image bytes (len=%s) | sender_id=%s",
@@ -225,7 +249,7 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
                 "Prescription Intake Rejected: Invalid Image Bytes",
                 input_data={"sender_id": message.sender_id, "bytes_len": len(image_bytes) if image_bytes else 0},
             )
-            send_production_alert(
+            _safe_alert(
                 subject="Prescription Intake: Corrupt/Empty Image Received",
                 body_or_error="Downloaded media did not match any known image signature.",
                 context={
@@ -241,21 +265,30 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
         filename, image_path = _save_prescription_image(image_bytes, message.sender_id)
         ocr_result, ocr_usage = analyze_prescription_image(image_path)
 
-        # Single shared deduction point for all image messages: deduct 2 units immediately after OCR
-        usage = calc_total_usage({}, ocr_usage=ocr_usage) if ocr_usage else None
-        if usage:
-            from utils.usage_calculator import check_and_alert_high_token_usage
-            check_and_alert_high_token_usage(
-                usage,
-                context={
-                    "sender_id": message.sender_id,
-                    "platform": message.platform_name or str(message.platform_id),
-                    "page_id": message.page_id,
-                    "flow": "prescription_ocr_intake",
-                },
-                threshold=40000,
-            )
+        # OCR already ran: charge the existing 2-unit image tariff once here.
+        # A later handover must not undo actual OCR consumption.
+        usage = None
+        try:
+            usage = calc_total_usage({}, ocr_usage=ocr_usage) if ocr_usage else None
+        except Exception:
+            logger.exception("[PRESCRIPTION INTAKE] Usage calculation failed")
         consume_subscription(message, usage=usage, count=2)
+
+        if usage:
+            try:
+                from utils.usage_calculator import check_and_alert_high_token_usage
+                check_and_alert_high_token_usage(
+                    usage,
+                    context={
+                        "sender_id": message.sender_id,
+                        "platform": message.platform_name or str(message.platform_id),
+                        "page_id": message.page_id,
+                        "flow": "prescription_ocr_intake",
+                    },
+                    threshold=40000,
+                )
+            except Exception:
+                logger.exception("[PRESCRIPTION INTAKE] Usage alert failed")
 
         logger.info(
             "[PRESCRIPTION OCR RESULT]\n"
@@ -277,10 +310,10 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
             tests_list = getattr(ocr_result, "tests", [])
             avg_conf = (sum([t.confidence for t in tests_list]) / max(len(tests_list), 1) * 100) if tests_list else 0.0
 
-            if not ocr_result.is_prescription:
-                summary_status = "NON_PRESCRIPTION"
-            elif ocr_result.is_offer_or_bundle:
+            if ocr_result.is_offer_or_bundle:
                 summary_status = "OFFER_BUNDLE"
+            elif not ocr_result.is_prescription:
+                summary_status = "NON_PRESCRIPTION"
             else:
                 summary_status = "SUCCESS"
 
@@ -307,22 +340,22 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
         except Exception as summary_err:
             logger.exception("[prescription_intake] Production summary logging failed: %s", summary_err)
 
-        # Step A: Classification check (not a prescription / spam)
-        if not ocr_result.is_prescription:
-            payload = _handle_non_prescription(message, ocr_usage)
-            payload["image_result"] = _image_result("spam")
-            return payload
-
-        # Step B: Lab offer / bundle flyer -> straight to agent with a clear label.
-        # Skips inquiry persistence, confidence check and the doctor-review email on purpose.
+        # Step A: Offers may be classified as not a doctor's prescription.
         if ocr_result.is_offer_or_bundle:
             payload = _handle_offer_or_bundle(ocr_result, ocr_usage)
             payload["image_result"] = _image_result("offer", ocr_result)
             return payload
 
+        # Step B: Non-prescription images.
+        if not ocr_result.is_prescription:
+            payload = _handle_non_prescription(message, ocr_usage)
+            payload["image_result"] = _image_result("spam")
+            return payload
+
         # Step C: Standard prescription: confidence check & persistence
         pending = _determine_prescription_pending(ocr_result)
         min_confidence = _save_inquiry_record(message, page, filename, ocr_result, pending)
+        retain_image = True
 
         if pending:
             payload = _handle_pending_review(message, ocr_usage, min_confidence)
@@ -338,8 +371,11 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
         logger.exception(
             "[extract_prescription_payload] Error | sender_id=%s", message.sender_id,
         )
-        trace_logger.error(f"extract_prescription_payload error: {e}")
-        send_production_alert(
+        try:
+            trace_logger.error(f"extract_prescription_payload error: {e}")
+        except Exception:
+            logger.exception("[PRESCRIPTION INTAKE] Error trace failed")
+        _safe_alert(
             subject="Prescription Intake / OCR Failure",
             body_or_error=e,
             context={
@@ -349,3 +385,14 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
             },
         )
         return {"mode": "immediate", "reply": "عذرًا، حدث خطأ أثناء معالجة الصورة المرفقة. يرجى المحاولة مرة أخرى.", "pdf": None}
+
+    finally:
+        # Chat attachments are archived independently by MessageService.
+        # Retain only the private copy referenced by a saved Inquiry.
+        if image_path and not retain_image:
+            try:
+                os.remove(image_path)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                logger.exception("[PRESCRIPTION INTAKE] Temporary image cleanup failed")

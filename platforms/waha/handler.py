@@ -1,0 +1,237 @@
+import base64
+import logging
+import os
+from urllib.parse import quote, unquote, urlparse
+
+from flask import current_app, has_app_context
+
+from notification_center import send_production_alert
+from platforms import http_client
+from platforms.base_handler import BaseHandler
+from platforms.http_client import safe_post
+from platforms.waha.instance_resolver import resolve_base_url
+
+logger = logging.getLogger(__name__)
+
+
+class WahaHandler(BaseHandler):
+    platform_id = 2
+
+    def __init__(self, page):
+        super().__init__(page)
+        self.base_url = resolve_base_url(getattr(page, "page_id", None))
+        self.session = "default"
+        self.headers = {
+            "Content-Type": "application/json",
+            "X-Api-Key": os.environ.get("WAHA_API_KEY", ""),
+        }
+
+    @property
+    def platform_name(self) -> str:
+        try:
+            return self.page.platform.name
+        except AttributeError:
+            return "WhatsApp"
+
+    def _post(self, endpoint: str, payload: dict, alert: bool = True):
+        return safe_post(
+            f"{self.base_url}{endpoint}",
+            label="WAHA",
+            page_id=self.page_id,
+            recipient_id=payload.get("chatId"),
+            alert=alert,
+            json=payload,
+            headers=self.headers,
+            allow_redirects=False,
+        )
+
+    # Send results: use the same external ID as the webhook, not a local ID.
+    @staticmethod
+    def _send_result(response) -> dict:
+        if response is None:
+            return {"success": False, "message_id": None, "error": "Request outcome unknown", "outcome": "unknown"}
+
+        if not 200 <= response.status_code < 300:
+            return {
+                "success": False,
+                "message_id": None,
+                "error": f"HTTP {response.status_code}",
+                "outcome": "unknown" if response.status_code >= 500 or response.status_code in (408, 429) else "rejected",
+            }
+
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+
+        if isinstance(data, dict) and (data.get("success") is False or data.get("error")):
+            return {"success": False, "message_id": None, "error": "WAHA reported an error", "outcome": "unknown"}
+
+        value = (data.get("id") or data.get("message_id")) if isinstance(data, dict) else None
+        if isinstance(value, dict):
+            value = value.get("_serialized")
+        message_id = value.strip() if isinstance(value, str) else None
+        if not message_id:
+            # A successful HTTP status does not prove an identifiable send.
+            # Do not manufacture an ID or automatically resend.
+            logger.warning("[WAHA SEND] HTTP accepted but message ID unavailable")
+            return {"success": True, "message_id": None, "outcome": "accepted_without_id"}
+
+        return {"success": True, "message_id": message_id, "outcome": "accepted"}
+
+    def _send_media(self, endpoint: str, recipient_id: str, file_bytes: bytes, filename: str, mime_type: str):
+        if not file_bytes:
+            return {"success": False, "message_id": None, "error": "Empty media", "outcome": "rejected"}
+        response = self._post(endpoint, {
+            "session": self.session,
+            "chatId": recipient_id,
+            "file": {
+                "mimetype": mime_type,
+                "filename": filename,
+                "data": base64.b64encode(file_bytes).decode("utf-8"),
+            },
+        })
+        return self._send_result(response)
+
+    # Text
+    def send(self, recipient_id: str, text: str):
+        if not text or not text.strip():
+            return {"success": False, "message_id": None, "error": "Empty text", "outcome": "rejected"}
+        return self._send_result(self._post("/api/sendText", {
+            "session": self.session,
+            "chatId": recipient_id,
+            "text": str(text),
+        }))
+
+    # Image / file
+    def send_image(self, recipient_id: str, file_bytes: bytes, filename: str = "ticket.png", mime_type: str = "image/png"):
+        return self._send_media("/api/sendImage", recipient_id, file_bytes, filename, mime_type)
+
+    def send_file(self, recipient_id: str, file_bytes: bytes, filename: str, mime_type: str = "application/pdf"):
+        return self._send_media("/api/sendFile", recipient_id, file_bytes, filename, mime_type)
+
+    # Typing indicator: keep the existing raw response contract.
+    def send_typing(self, recipient_id: str):
+        return self._post(
+            "/api/startTyping",
+            {"session": self.session, "chatId": recipient_id},
+            alert=False,
+        )
+
+    # Media download
+    def _is_own_host(self, url: str) -> bool:
+        target = urlparse(url)
+        base = urlparse(self.base_url)
+        return (target.scheme, target.netloc) == (base.scheme, base.netloc)
+
+    def _media_url(self, url: str) -> str:
+        """Use the configured WAHA instance, never the payload's host.
+
+        WAHA may advertise localhost or a public hostname in its webhook.
+        Only its /api/files/ paths are accepted; external URLs are not fetched.
+        """
+        parsed = urlparse(url)
+        if parsed.scheme not in ("", "http", "https") or parsed.params:
+            raise ValueError("Invalid media URL")
+        path = unquote(parsed.path, errors="strict")
+        if not path.startswith("/api/files/") or not path[len("/api/files/"):]:
+            raise ValueError("Invalid WAHA media path")
+        if "%" in path or "\\" in path or any(ord(c) < 32 or ord(c) == 127 for c in path):
+            raise ValueError("Invalid WAHA media path")
+        if any(part in ("", ".", "..") for part in path.split("/")[1:]):
+            raise ValueError("Invalid WAHA media path")
+        return self.base_url.rstrip("/") + quote(path, safe="/@-_.~")
+
+    @staticmethod
+    def _max_media_bytes() -> int:
+        default = 25 * 1024 * 1024
+        return int(current_app.config.get("MESSAGE_MEDIA_MAX_BYTES", default)) if has_app_context() else default
+
+    def download_media(self, media: dict, media_type: str = "media"):
+        try:
+            if not isinstance(media, dict):
+                return None
+            max_bytes = self._max_media_bytes()
+            if max_bytes <= 0:
+                raise ValueError("Invalid media size limit")
+
+            if media.get("data"):
+                encoded = media["data"]
+                if not isinstance(encoded, (str, bytes)) or len(encoded) > 4 * ((max_bytes + 2) // 3):
+                    raise ValueError("Invalid or oversized base64 media")
+                content = base64.b64decode(encoded, validate=True)
+                if not content or len(content) > max_bytes:
+                    raise ValueError("Empty or oversized media")
+                return content
+
+            url = media.get("url")
+            if not url:
+                return None
+
+            download_url = self._media_url(url)
+            timeout = (5, 30) if media_type in ("pdf", "document", "voice", "audio", "video", "file") else (5, 15)
+            with http_client.session.get(
+                download_url,
+                headers=self.headers,
+                timeout=timeout,
+                stream=True,
+                allow_redirects=False,
+            ) as response:
+                if not 200 <= response.status_code < 300:
+                    raise ValueError(f"WAHA media HTTP {response.status_code}")
+                length = response.headers.get("Content-Length")
+                if length and int(length) > max_bytes:
+                    raise ValueError("Media exceeds size limit")
+                content = bytearray()
+                for chunk in response.iter_content(chunk_size=64 * 1024):
+                    if len(content) + len(chunk) > max_bytes:
+                        raise ValueError("Media exceeds size limit")
+                    content.extend(chunk)
+                return bytes(content) if content else None
+
+        except Exception as exc:
+            # Do not log payloads, private URLs or API keys.
+            error_type = type(exc).__name__
+            logger.warning("[WAHA DOWNLOAD] Failed | page_id=%s | error_type=%s", self.page_id, error_type)
+            try:
+                send_production_alert(
+                    subject="WAHA Media Download Error",
+                    body_or_error=f"Media download failed: {error_type}",
+                    context={"page_id": self.page_id},
+                )
+            except Exception:
+                logger.warning("[WAHA DOWNLOAD] Alert failed")
+            return None
+
+    def resolve_contact_aliases(self, chat_id):
+        """Return only provider-confirmed aliases, never infer a phone from a LID."""
+        if not isinstance(chat_id, str) or not chat_id.endswith(("@lid", "@c.us")):
+            return {chat_id} if chat_id else set()
+        aliases = {chat_id}
+        kind = "lid" if chat_id.endswith("@lid") else "pn"
+        path = quote(chat_id, safe="")
+        if kind == "pn":
+            path = "pn/" + path
+        try:
+            response = http_client.session.get(f"{self.base_url}/api/{self.session}/lids/{path}", headers=self.headers,
+                                               timeout=(2, 3), allow_redirects=False)
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, dict) and data.get(kind) == chat_id:
+                    other = data.get("pn" if kind == "lid" else "lid")
+                    suffix = "@c.us" if kind == "lid" else "@lid"
+                    if isinstance(other, str) and other.endswith(suffix) and other.split("@", 1)[0].isdigit():
+                        aliases.add(other)
+        except Exception:
+            logger.debug("[WAHA] Contact alias unavailable")
+        return aliases
+
+    # Parsing
+    def parse_message(self, payload, page_id):
+        from platforms.waha.parser import parse_waha_message
+        return parse_waha_message(
+            payload,
+            page_id,
+            platform_id=self.platform_id,
+            platform_name=self.platform_name,
+        )
