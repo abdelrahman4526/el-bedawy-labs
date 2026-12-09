@@ -1,6 +1,6 @@
 from flask import Blueprint, request, render_template, redirect, url_for, flash, send_file
 from flask_login import login_required
-from models.models import Status
+from models.models import Complaint, Status
 from services.domain.complaint_service import ComplaintService
 
 complaints_bp = Blueprint('complaints', __name__, url_prefix='/complaints')
@@ -14,7 +14,7 @@ def list_complaints():
 
     complaint_service = ComplaintService()
     pagination, _ = complaint_service.get_all_complaints(page=page, search=search, status=status)
-    return render_template('complaints/list.html', pagination=pagination, complaints=pagination.items,
+    return render_template('complaints/list.html', pagination=pagination, complaints=pagination.items, statuses=Status, stats={"total": Complaint.query.count(), "pending": Complaint.query.filter_by(status=Status.PENDING).count(), "reviewed": Complaint.query.filter_by(status=Status.REVIEWED).count(), "attended": Complaint.query.filter_by(status=Status.ATTENDED).count()},
                            search=search, status=status, Status=Status)
 
 
@@ -39,7 +39,7 @@ def complaint_detail(complaint_id):
 @login_required
 def update_complaint_status(complaint_id):
     try:
-        status_enum = Status(request.form.get('status_val'))
+        status_enum = Status(request.form.get('status_val') or request.form.get('status'))
     except ValueError:
         flash("حالة غير صحيحة", 'danger')
         return redirect(url_for('complaints.list_complaints'))

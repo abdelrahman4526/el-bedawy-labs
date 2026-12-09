@@ -10,7 +10,7 @@ platforms_bp = Blueprint('platforms', __name__, url_prefix='/platforms')
 def list_platforms():
     platform_service = PlatformService()
     platforms, _ = platform_service.get_all_platforms()
-    return render_template('platform/list.html', platforms=platforms)
+    return render_template('platforms/list.html', platforms=platforms)
 
 
 @platforms_bp.route('/create', methods=['GET', 'POST'])
@@ -25,7 +25,7 @@ def create_platform():
             return redirect(url_for('platforms.list_platforms'))
         flash(msg, 'error')
 
-    return render_template('platform/create.html')
+    return render_template('platforms/create.html')
 
 
 @platforms_bp.route('/<int:platform_id>/edit', methods=['GET', 'POST'])
@@ -45,4 +45,4 @@ def edit_platform(platform_id):
             return redirect(url_for('platforms.list_platforms'))
         flash(msg, 'error')
 
-    return render_template('platform/edit.html', platform=platform)
+    return render_template('platforms/edit.html', platform=platform)

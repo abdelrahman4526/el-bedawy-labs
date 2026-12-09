@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 
-{% block title %}إدارة الاشتراك - معامل الاختيار{% endblock %}
+{% block title %}إدارة الاشتراك — معامل الدكتور بديوي{% endblock %}
 
 {% block topbar_title %}إدارة الاشتراك{% endblock %}
-{% block topbar_sub %}متابعة الباقة، الاستخدام، والتحكم الكامل في خدمة الذكاء الاصطناعي{% endblock %}
+{% block topbar_sub %}متابعة الباقة، الاستخدام، والتحكم الكامل في خدمة الذكاء الاصطناعي — معامل الدكتور بديوي{% endblock %}
 
 {% block content %}
 
+{% if subscription %}
 {% set used_over_limit = (subscription.message_used - subscription.message_limit) if subscription.message_used > subscription.message_limit else 0 %}
 {% set grace_remaining = (subscription.grace_limit - used_over_limit) if subscription.grace_limit > used_over_limit else 0 %}
-{% set usage_display = [usage, 100] | min %}
+{% set usage_display = [usage, 100] | min if usage is defined else 0 %}
 
 <!-- ══════════════════════════════════════════════════════════
      SECTION 1 — Subscription Summary
@@ -51,7 +52,7 @@
       <div class="info-icon si-blue"><i data-lucide="calendar"></i></div>
       <div class="info-body">
         <div class="info-label">تاريخ البدء</div>
-        <div class="info-value">{{ subscription.start_date.strftime('%d %b %Y') if subscription.start_date else '—' }}</div>
+        <div class="info-value">{{ subscription.start_date|local_dt('%d %b %Y') if subscription.start_date else '—' }}</div>
       </div>
     </div>
 
@@ -59,7 +60,7 @@
       <div class="info-icon si-purple"><i data-lucide="calendar-x"></i></div>
       <div class="info-body">
         <div class="info-label">تاريخ الانتهاء</div>
-        <div class="info-value">{{ subscription.end_date.strftime('%d %b %Y') if subscription.end_date else '—' }}</div>
+        <div class="info-value">{{ subscription.end_date|local_dt('%d %b %Y') if subscription.end_date else '—' }}</div>
       </div>
     </div>
 
@@ -144,21 +145,24 @@
   <div class="card glass-card action-card">
     <div class="card-header">
       <span class="card-title">
-        <i data-lucide="refresh-ccw"></i>
+        <span class="card-title-icon ct-icon-green"><i data-lucide="refresh-ccw"></i></span>
         تجديد الاشتراك
       </span>
     </div>
     <p class="action-desc">اختر مدة التجديد لتفعيل باقة جديدة اعتبارًا من اليوم.</p>
 
-    <form action="{{ url_for('renew_subscription') }}" method="POST" class="action-form">
+    <form action="{{ url_for('subscription.renew_subscription') }}" method="POST" class="action-form">
       <div class="form-group">
         <label class="form-label">مدة التجديد</label>
-        <select name="months" class="form-control">
-          <option value="1">شهر واحد</option>
-          <option value="3">3 أشهر</option>
-          <option value="6">6 أشهر</option>
-          <option value="12">12 شهر</option>
-        </select>
+        <div class="sub-select-icon-wrap">
+          <i data-lucide="calendar-plus" class="sub-select-icon"></i>
+          <select name="months" class="form-control sub-select-with-icon">
+            <option value="1">شهر واحد</option>
+            <option value="3">3 أشهر</option>
+            <option value="6">6 أشهر</option>
+            <option value="12">12 شهر</option>
+          </select>
+        </div>
       </div>
       <button type="submit" class="btn btn-success btn-block">
         <i data-lucide="check-circle"></i>
@@ -171,26 +175,29 @@
   <div class="card glass-card action-card">
     <div class="card-header">
       <span class="card-title">
-        <i data-lucide="sliders-horizontal"></i>
+        <span class="card-title-icon ct-icon-blue"><i data-lucide="sliders-horizontal"></i></span>
         تعديل الحد الأقصى للرسائل
       </span>
     </div>
     <p class="action-desc">
       الحد الحالي:
-      <strong>{{ subscription.message_limit }}</strong> رسالة
+      <strong class="action-desc-strong">{{ subscription.message_limit }}</strong> رسالة
     </p>
 
-    <form action="{{ url_for('update_subscription_limit') }}" method="POST" class="action-form">
+    <form action="{{ url_for('subscription.update_subscription_limit') }}" method="POST" class="action-form">
       <div class="form-group">
         <label class="form-label">الحد الجديد</label>
-        <input
-          type="number"
-          name="new_limit"
-          class="form-control"
-          min="0"
-          step="1"
-          value="{{ subscription.message_limit }}"
-          required>
+        <div class="sub-select-icon-wrap">
+          <i data-lucide="mail" class="sub-select-icon"></i>
+          <input
+            type="number"
+            name="new_limit"
+            class="form-control sub-select-with-icon"
+            min="0"
+            step="1"
+            value="{{ subscription.message_limit }}"
+            required>
+        </div>
       </div>
       <button type="submit" class="btn btn-primary btn-block">
         <i data-lucide="save"></i>
@@ -203,26 +210,29 @@
   <div class="card glass-card action-card">
     <div class="card-header">
       <span class="card-title">
-        <i data-lucide="shield-plus"></i>
+        <span class="card-title-icon ct-icon-purple"><i data-lucide="shield-plus"></i></span>
         تعديل حد فترة السماح
       </span>
     </div>
     <p class="action-desc">
       الحد الحالي:
-      <strong>{{ subscription.grace_limit }}</strong> رسالة إضافية
+      <strong class="action-desc-strong">{{ subscription.grace_limit }}</strong> رسالة إضافية
     </p>
 
-    <form action="{{ url_for('update_subscription_grace') }}" method="POST" class="action-form">
+    <form action="{{ url_for('subscription.update_subscription_grace') }}" method="POST" class="action-form">
       <div class="form-group">
         <label class="form-label">حد السماح الجديد</label>
-        <input
-          type="number"
-          name="new_grace"
-          class="form-control"
-          min="0"
-          step="1"
-          value="{{ subscription.grace_limit }}"
-          required>
+        <div class="sub-select-icon-wrap">
+          <i data-lucide="shield-plus" class="sub-select-icon"></i>
+          <input
+            type="number"
+            name="new_grace"
+            class="form-control sub-select-with-icon"
+            min="0"
+            step="1"
+            value="{{ subscription.grace_limit }}"
+            required>
+        </div>
       </div>
       <button type="submit" class="btn btn-primary btn-block">
         <i data-lucide="save"></i>
@@ -253,7 +263,7 @@
 
   <div class="danger-zone-actions">
 
-    <form action="{{ url_for('reset_subscription_usage') }}" method="POST"
+    <form action="{{ url_for('subscription.reset_subscription_usage') }}" method="POST"
           onsubmit="return confirm('هل أنت متأكد من إعادة تعيين عداد الاستخدام إلى صفر؟');">
       <button type="submit" class="btn btn-secondary">
         <i data-lucide="rotate-ccw"></i>
@@ -262,7 +272,7 @@
     </form>
 
     {% if subscription.is_active %}
-    <form action="{{ url_for('suspend_subscription') }}" method="POST"
+    <form action="{{ url_for('subscription.suspend_subscription') }}" method="POST"
           onsubmit="return confirm('هل أنت متأكد من إيقاف خدمة الذكاء الاصطناعي؟ لن يتم الرد على العملاء تلقائياً.');">
       <button type="submit" class="btn btn-danger">
         <i data-lucide="power-off"></i>
@@ -270,7 +280,7 @@
       </button>
     </form>
     {% else %}
-    <form action="{{ url_for('activate_subscription') }}" method="POST"
+    <form action="{{ url_for('subscription.activate_subscription') }}" method="POST"
           onsubmit="return confirm('هل تريد إعادة تفعيل خدمة الذكاء الاصطناعي؟');">
       <button type="submit" class="btn btn-success">
         <i data-lucide="power"></i>
@@ -278,8 +288,14 @@
       </button>
     </form>
     {% endif %}
-
   </div>
 </div>
+{% else %}
+<div class="card" style="padding: 40px; text-align: center;">
+  <i data-lucide="shield-alert" style="width: 48px; height: 48px; color: var(--amber-500); margin: 0 auto 12px; display: block;"></i>
+  <h3>لا يوجد اشتراك نشط حالياً</h3>
+  <p style="color: var(--ink-500); margin-top: 6px;">يرجى التواصل مع الإدارة أو تفعيل باقة الاشتراك للمعمل.</p>
+</div>
+{% endif %}
 
 {% endblock %}

@@ -4,7 +4,7 @@
 {% block topbar_sub %}إدارة وتهيئة جميع التحاليل المعملية بالنظام{% endblock %}
 
 {% block topbar_actions %}
-  <a href="{{ url_for('create_lab') }}" class="btn btn-primary">
+  <a href="{{ url_for('test.create_test') }}" class="btn btn-primary">
     <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
       <path d="M12 5v14M5 12h14"/>
     </svg>
@@ -23,7 +23,7 @@
       </svg>
     </div>
     <div>
-      <div class="stat-value">{{ stats.total if stats else pagination.total }}</div>
+      <div class="stat-value">{{ stats.total if stats else (pagination.total if pagination else 0) }}</div>
       <div class="stat-label">إجمالي التحاليل</div>
     </div>
   </div>
@@ -55,7 +55,7 @@
 
 <!-- Toolbar -->
 <div class="toolbar">
-  <form method="GET" action="{{ url_for('list_labs') }}" class="toolbar-filters">
+  <form method="GET" action="{{ url_for('test.test_service') }}" class="toolbar-filters">
     <div class="search-box">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
@@ -68,9 +68,11 @@
         class="search-input"
       >
     </div>
+    <select name="laboratory_id" class="form-control"><option value="">كل المعامل</option>{% for laboratory in laboratories %}<option value="{{ laboratory.id }}" {% if laboratory.id == laboratory_id %}selected{% endif %}>{{ laboratory.name }}</option>{% endfor %}</select>
+    <input type="hidden" name="per_page" value="{{ per_page }}">
     <button type="submit" class="btn btn-primary">بحث</button>
     {% if search %}
-      <a href="{{ url_for('list_labs') }}" class="btn btn-ghost">مسح</a>
+      <a href="{{ url_for('test.test_service') }}" class="btn btn-ghost">مسح</a>
     {% endif %}
   </form>
 </div>
@@ -79,7 +81,7 @@
 <div class="card">
   <div class="card-header">
     <span class="card-title">قائمة التحاليل المعملية</span>
-    <span class="text-muted" style="font-size:.85rem">{{ pagination.total }} تحليل</span>
+    <span class="text-muted" style="font-size:.85rem">{{ (pagination.total if pagination else 0) }} تحليل</span>
   </div>
 
   <div class="table-wrapper">
@@ -90,7 +92,7 @@
           <th>اسم التحليل</th>
           <th>السعر</th>
           <th>نوع العينة</th>
-          <th>مدة النتيجة</th>
+          <th>مدة النتيجة (ساعة)</th>
           <th>إجراءات</th>
         </tr>
       </thead>
@@ -105,22 +107,20 @@
             <span style="font-weight:700;color:var(--primary,#10b981);">{{ "%.2f"|format(lab.price) }} ج.م</span>
           </td>
           <td>
-            {% if lab.specimen %}
-              <span class="pill pill-reviewed" style="background:rgba(99,102,241,.1);color:#818cf8;border:none;">{{ lab.specimen }}</span>
+            {% if lab.sample_type %}
+              <span class="pill pill-reviewed" style="background:rgba(99,102,241,.1);color:#818cf8;border:none;">{{ lab.sample_type }}</span>
             {% else %}
               <span class="text-muted">—</span>
             {% endif %}
           </td>
           <td class="text-muted">
-            {{ lab.durations or '—' }}
+            {{ lab.duration if lab.duration is not none else '—' }}
           </td>
           <td>
             <div style="display:flex;gap:.4rem;align-items:center;">
-              <a href="{{ url_for('review_lab_knowledge', lab_id=lab.id) }}" class="btn btn-ghost btn-sm" title="المعرفة الذكية" style="color:#8b5cf6;border-color:rgba(139,92,246,0.2);">
-                ✨ المعرفة
-              </a>
-              <a href="{{ url_for('edit_lab', lab_id=lab.id) }}" class="btn btn-ghost btn-sm">تعديل</a>
-              <form method="POST" action="{{ url_for('delete_lab', lab_id=lab.id) }}"
+              
+              <a href="{{ url_for('test.edit_test', test_id=lab.id) }}" class="btn btn-ghost btn-sm">تعديل</a>
+              <form method="POST" action="{{ url_for('test.delete_test', test_id=lab.id) }}"
                     onsubmit="return confirm('هل أنت متأكد من حذف هذا التحليل؟')">
                 <button type="submit" class="btn btn-danger btn-sm">حذف</button>
               </form>
@@ -133,7 +133,7 @@
             {% if search %}
               لا توجد تحاليل تطابق بحثك
             {% else %}
-              لا توجد تحاليل بعد — <a href="{{ url_for('create_lab') }}" style="color:var(--primary);">أضف أول تحليل</a>
+              لا توجد تحاليل بعد — <a href="{{ url_for('test.create_test') }}" style="color:var(--primary);">أضف أول تحليل</a>
             {% endif %}
           </td>
         </tr>
@@ -146,18 +146,18 @@
   {% if pagination and pagination.pages > 1 %}
   <div class="pagination">
     {% if pagination.has_prev %}
-      <a href="{{ url_for('list_labs', page=pagination.prev_num, search=search) }}" class="page-btn">→</a>
+      <a href="{{ url_for('test.test_service', page=pagination.prev_num, search=search, laboratory_id=laboratory_id, per_page=per_page) }}" class="page-btn">→</a>
     {% endif %}
     {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
       {% if p %}
-        <a href="{{ url_for('list_labs', page=p, search=search) }}"
+        <a href="{{ url_for('test.test_service', page=p, search=search, laboratory_id=laboratory_id, per_page=per_page) }}"
            class="page-btn {% if p == pagination.page %}active{% endif %}">{{ p }}</a>
       {% else %}
         <span class="page-btn" style="opacity:.4">…</span>
       {% endif %}
     {% endfor %}
     {% if pagination.has_next %}
-      <a href="{{ url_for('list_labs', page=pagination.next_num, search=search) }}" class="page-btn">←</a>
+      <a href="{{ url_for('test.test_service', page=pagination.next_num, search=search, laboratory_id=laboratory_id, per_page=per_page) }}" class="page-btn">←</a>
     {% endif %}
   </div>
   {% endif %}

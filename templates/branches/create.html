@@ -18,7 +18,7 @@
     </div>
   </div>
 
-  <form action="{{ url_for('create_branch') }}" method="POST">
+  <form action="{{ url_for('laboratory.create_branch', lab_id=laboratory.id) }}" method="POST">
     <div style="display:grid;grid-template-columns:1fr;gap:20px;">
 
       <!-- عنوان الفرع -->
@@ -75,12 +75,13 @@
       {% endfor %}
     {% endwith %}
 
+    <div class="form-group"><label>رقم واتساب</label><input class="form-control" name="whatsapp_number" maxlength="64"></div>
     <div class="form-actions" style="margin-top:28px;display:flex;gap:12px;justify-content:flex-end;border-top:1px solid var(--surface-border);padding-top:1.25rem;">
       <button type="submit" class="btn btn-primary btn-lg">
         <i data-lucide="check" style="width:18px;height:18px;"></i>
         حفظ الفرع الجديد
       </button>
-      <a href="{{ url_for('list_branches') }}" class="btn btn-ghost btn-lg">إلغاء وتراجع</a>
+      <a href="{{ url_for('laboratory.list_branches', lab_id=laboratory.id) }}" class="btn btn-ghost btn-lg">إلغاء وتراجع</a>
     </div>
   </form>
 </div>

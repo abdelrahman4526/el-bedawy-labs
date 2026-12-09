@@ -8,7 +8,7 @@ from notification_center import (
     send_visit_confirmation_email,
 )
 from schemas.incoming_message import IncomingMessage
-from services.messaging.client_service import ClientService
+from services.messaging.client_services import ClientService
 from services.domain.page_service import PageService
 from utils.history_utils import format_chat_history
 from utils.request_profiler import RequestProfiler
@@ -26,25 +26,82 @@ FALLBACK_REPLY = (
 )
 
 
-# ============================================================
-# AGENT RUNNER
-# ============================================================
-
 def run_agent(
     message: IncomingMessage,
     ocr_usage: dict | None = None,
     laboratory_id: int | None = None,
-) -> tuple[str | None, bytes | None, str | None]:
+    *,
+    include_handover: bool = False,
+) -> (
+    tuple[str | None, bytes | None, str | None]
+    | tuple[str | None, bytes | None, str | None, bool]
+):
     """
-    Run the agent graph and return:
-        (response, booking_pdf, booking_reference)
+    Run the agent graph and return its response.
 
-    If handover is active:
-        (None, None, None)
+    Legacy:
+        (reply, pdf, reference)
+
+    Handover support:
+        (reply, pdf, reference, handover_requested)
     """
+
+    def output(
+        reply,
+        pdf=None,
+        reference=None,
+        handover=False,
+    ):
+        if include_handover:
+            return reply, pdf, reference, handover
+
+        if handover:
+            raise RuntimeError(
+                "Handover requires run_agent("
+                "include_handover=True)"
+            )
+
+        return reply, pdf, reference
 
     t_start = time.perf_counter()
     t0 = time.perf_counter()
+
+    # ==================================================
+    # PAGE AND LABORATORY LOOKUP
+    # ==================================================
+
+    page = PageService.get_page_by_page_and_platform(
+        page_id=message.page_id,
+        platform_id=message.platform_id,
+    )
+
+    if not page:
+        logger.warning(
+            "[run_agent] Page not found | "
+            "page_id=%s platform_id=%s",
+            message.page_id,
+            message.platform_id,
+        )
+
+        return output(None)
+
+    if (
+        laboratory_id is not None
+        and laboratory_id != page.laboratory_id
+    ):
+        logger.error(
+            "[run_agent] Laboratory mismatch | page_id=%s",
+            message.page_id,
+        )
+
+        return output(None)
+
+    laboratory_id = page.laboratory_id
+    branch_id = page.branch_id
+
+    # ==================================================
+    # CLIENT LOOKUP
+    # ==================================================
 
     client_service = ClientService(
         platform_id=message.platform_id,
@@ -54,28 +111,21 @@ def run_agent(
 
     client = client_service.get_or_create_client()
 
-    # --------------------------------------------------------
+    # ==================================================
     # HANDOVER CHECK
-    # --------------------------------------------------------
+    # ==================================================
 
     if client_service.is_handover():
 
         logger.info(
             "[run_agent] AI skipped | handover active | "
-            "sender_id=%s | page_id=%s | platform_id=%s",
+            "sender_id=%s page_id=%s platform_id=%s",
             message.sender_id,
             message.page_id,
             message.platform_id,
         )
 
-        return None, None, None
-
-    # --------------------------------------------------------
-    # LABORATORY LOOKUP
-    # --------------------------------------------------------
-
-    if laboratory_id is None:
-        laboratory_id = _lookup_laboratory_id(message)
+        return output(None)
 
     lookup_duration = time.perf_counter() - t0
 
@@ -89,37 +139,50 @@ def run_agent(
         lookup_duration,
     )
 
-    # --------------------------------------------------------
-    # LOAD AI MEMORY
-    # --------------------------------------------------------
+    # ==================================================
+    # LOAD CHAT HISTORY
+    # ==================================================
 
     t0 = time.perf_counter()
 
-    history_rows = client_service.get_chat_history(limit=8)
+    history_rows = client_service.get_chat_history(
+        limit=8
+    )
 
     RequestProfiler.record_stage(
         "chat_history_load",
         time.perf_counter() - t0,
     )
 
-    _log_incoming(message, client, history_rows)
-
-    state = _build_state(
+    _log_incoming(
         message,
         client,
-        laboratory_id,
         history_rows,
     )
 
-    # --------------------------------------------------------
+    # ==================================================
+    # BUILD AGENT STATE
+    # ==================================================
+
+    state = _build_state(
+        message=message,
+        client=client,
+        laboratory_id=laboratory_id,
+        branch_id=branch_id,
+        history_rows=history_rows,
+    )
+
+    # ==================================================
     # RUN AGENT GRAPH
-    # --------------------------------------------------------
+    # ==================================================
 
     try:
 
         result = get_agent_graph().invoke(state)
 
-        response_obj = AgentResponse.from_result(result)
+        response_obj = AgentResponse.from_result(
+            result
+        )
 
     except Exception as e:
 
@@ -148,11 +211,19 @@ def run_agent(
                 "[run_agent] Failed to send production alert"
             )
 
-        return FALLBACK_REPLY, None, None
+        return output(FALLBACK_REPLY)
 
-    # --------------------------------------------------------
-    # RECORD USAGE AND SAVE AI MEMORY
-    # --------------------------------------------------------
+    # ==================================================
+    # HANDOVER REQUEST
+    # ==================================================
+
+    handover_requested = (
+        result.get("handover_requested") is True
+    )
+
+    # ==================================================
+    # USAGE TRACKING
+    # ==================================================
 
     t0 = time.perf_counter()
 
@@ -162,82 +233,93 @@ def run_agent(
         ocr_usage,
     )
 
-    _save_exchange(
-        client_service,
-        client,
-        message,
-        result,
-        response_obj,
-    )
+    # ==================================================
+    # SAVE AI MEMORY
+    # ==================================================
+
+    if not handover_requested:
+
+        _save_exchange(
+            client_service,
+            client,
+            message,
+            result,
+            response_obj,
+        )
 
     RequestProfiler.record_stage(
         "db_save",
         time.perf_counter() - t0,
     )
 
-    # --------------------------------------------------------
-    # BOOKING CONFIRMATION EMAIL
-    # --------------------------------------------------------
+    # ==================================================
+    # BOOKING EMAIL
+    # ==================================================
 
-    _send_booking_email(result)
-
-    # --------------------------------------------------------
-    # PREPARE RESPONSE
-    # --------------------------------------------------------
+    if not handover_requested:
+        _send_booking_email(result)
 
     booking_ref = (
         result.get("booking_reference")
         or result.get("visit_reference")
     )
 
-    duration = time.perf_counter() - t_start
+    # ==================================================
+    # LOG COMPLETED REQUEST
+    # ==================================================
 
     _log_completed(
-        message,
-        result,
-        response_obj,
-        usage,
-        booking_ref,
-        duration=duration,
+        message=message,
+        result=result,
+        response_obj=response_obj,
+        usage=usage,
+        booking_ref=booking_ref,
+        duration=time.perf_counter() - t_start,
     )
 
-    return (
+    # ==================================================
+    # RETURN HANDOVER RESPONSE
+    # ==================================================
+
+    if handover_requested:
+
+        logger.info(
+            "[run_agent] Handover requested | "
+            "sender_id=%s page_id=%s",
+            message.sender_id,
+            message.page_id,
+        )
+
+        return output(
+            response_obj.response,
+            handover=True,
+        )
+
+    # ==================================================
+    # RETURN NORMAL RESPONSE
+    # ==================================================
+
+    return output(
         response_obj.response,
         result.get("booking_pdf"),
         booking_ref,
     )
 
 
-# ============================================================
-# LABORATORY LOOKUP
-# ============================================================
-
-def _lookup_laboratory_id(
-    message: IncomingMessage,
-) -> int | None:
-
-    page = PageService.get_page_by_page_and_platform(
-        page_id=message.page_id,
-        platform_id=message.platform_id,
-    )
-
-    return page.laboratory_id if page else None
-
-
-# ============================================================
+# ==================================================
 # BUILD AGENT STATE
-# ============================================================
+# ==================================================
 
 def _build_state(
     message: IncomingMessage,
     client,
     laboratory_id,
+    branch_id,
     history_rows,
 ) -> dict:
-    """Build the initial state passed to the agent graph."""
 
     return {
-        # Conversation identifiers
+        # Platform
         "page_id": message.page_id,
         "sender_id": message.sender_id,
         "platform_id": message.platform_id,
@@ -247,20 +329,32 @@ def _build_state(
             or str(message.platform_id)
         ),
 
-        # Conversation context
-        "user_message": message.text or "",
-        "summary": client.summary or "",
-        "last_bot_message": client.last_bot_message or "",
-        "chat_history": history_rows or [],
-
         # Laboratory
         "laboratory_id": laboratory_id,
+        "branch_id": branch_id,
 
-        # Agent routing
+        # Conversation
+        "user_message": message.text or "",
+        "summary": client.summary or "",
+
+        "last_bot_message": (
+            client.last_bot_message or ""
+        ),
+
+        "chat_history": history_rows or [],
+
+        # Routing
         "intent": None,
         "response": None,
 
-        # Usage tracking
+        # Handover
+        "handover_requested": False,
+
+        # RAG
+        "refined_queries": [],
+        "rag_context": None,
+
+        # Usage
         "intent_usage": None,
         "retrieval_usage": None,
         "lab_info_usage": None,
@@ -268,6 +362,7 @@ def _build_state(
         "complaint_usage": None,
         "direct_usage": None,
         "inquiry_usage": None,
+        "labresults_usage": None,
 
         # Booking
         "booking_reference": None,
@@ -282,19 +377,15 @@ def _build_state(
     }
 
 
-# ============================================================
-# USAGE TRACKING
-# ============================================================
+# ==================================================
+# RECORD USAGE
+# ==================================================
 
 def _record_usage(
     message: IncomingMessage,
     result: dict,
     ocr_usage: dict | None,
 ) -> dict | None:
-    """
-    Calculate total usage and alert when token usage
-    exceeds the configured threshold.
-    """
 
     try:
 
@@ -326,16 +417,15 @@ def _record_usage(
     except Exception:
 
         logger.exception(
-            "[run_agent] Usage calculation failed | sender_id=%s",
-            message.sender_id,
+            "[run_agent] Usage calculation failed"
         )
 
         return None
 
 
-# ============================================================
-# SAVE AI MEMORY
-# ============================================================
+# ==================================================
+# SAVE CHAT EXCHANGE
+# ==================================================
 
 def _save_exchange(
     client_service,
@@ -344,43 +434,45 @@ def _save_exchange(
     result,
     response_obj,
 ) -> None:
-    """
-    Save the conversation exchange to the client's AI memory.
-
-    This is not the full omnichannel message archive.
-    Full messages are managed separately by MessageService.
-    """
 
     try:
 
         client_service.save_chat_exchange(
             user_message=message.text or "",
             bot_reply=response_obj.response,
-            summary=result.get("summary") or client.summary,
+
+            summary=(
+                result.get("summary")
+                or client.summary
+            ),
+
             sender_type="ai",
         )
 
     except Exception:
 
         logger.exception(
-            "[run_agent] save_chat_exchange failed | sender_id=%s",
-            message.sender_id,
+            "[run_agent] save_chat_exchange failed"
         )
 
 
-# ============================================================
+# ==================================================
 # BOOKING CONFIRMATION EMAIL
-# ============================================================
+# ==================================================
 
 def _send_booking_email(result: dict) -> None:
-    """Send a confirmation email after a successful booking."""
 
     booking = result.get("booking_data")
 
-    if not (result.get("booking_saved") and booking):
+    if not (
+        result.get("booking_saved")
+        and booking
+    ):
         return
 
-    reference_id = booking.get("reference_id", "")
+    reference_id = booking.get(
+        "reference_id", ""
+    )
 
     try:
 
@@ -396,7 +488,8 @@ def _send_booking_email(result: dict) -> None:
         )
 
         logger.info(
-            "[run_agent] Booking confirmation email sent | ref=%s",
+            "[run_agent] Booking confirmation email sent | "
+            "ref=%s",
             reference_id,
         )
 
@@ -408,9 +501,9 @@ def _send_booking_email(result: dict) -> None:
         )
 
 
-# ============================================================
-# INCOMING MESSAGE LOGGING
-# ============================================================
+# ==================================================
+# LOG INCOMING MESSAGE
+# ==================================================
 
 def _log_incoming(
     message: IncomingMessage,
@@ -419,8 +512,9 @@ def _log_incoming(
 ) -> None:
 
     logger.info(
-        "[run_agent] Incoming | sender_id=%s "
-        "platform=%s page_id=%s text_len=%d history_turns=%d",
+        "[run_agent] Incoming | "
+        "sender_id=%s platform=%s page_id=%s "
+        "text_len=%d history_turns=%d",
         message.sender_id,
         message.platform_name or str(message.platform_id),
         message.page_id,
@@ -431,7 +525,8 @@ def _log_incoming(
     if logger.isEnabledFor(logging.DEBUG):
 
         logger.debug(
-            "[run_agent] Context | text=%s | summary=%s | "
+            "[run_agent] Context | "
+            "text=%s | summary=%s | "
             "last_bot_message=%s | history=\n%s",
             message.text or "(empty)",
             client.summary or "(none)",
@@ -440,9 +535,9 @@ def _log_incoming(
         )
 
 
-# ============================================================
-# COMPLETED REQUEST LOGGING
-# ============================================================
+# ==================================================
+# LOG COMPLETED REQUEST
+# ==================================================
 
 def _log_completed(
     message: IncomingMessage,
@@ -455,14 +550,17 @@ def _log_completed(
 ) -> None:
 
     logger.info(
-        "[run_agent] Completed | sender_id=%s "
-        "intent=%s reply_len=%d has_booking_pdf=%s "
-        "reference=%s tokens=%s cost_usd=%s",
+        "[run_agent] Completed | "
+        "sender_id=%s intent=%s reply_len=%d "
+        "has_booking_pdf=%s reference=%s "
+        "handover=%s tokens=%s cost_usd=%s",
+
         message.sender_id,
         result.get("intent"),
         len(response_obj.response or ""),
         bool(result.get("booking_pdf")),
         booking_ref or "None",
+        result.get("handover_requested", False),
 
         usage.get("total_tokens", 0)
         if usage else "n/a",
@@ -473,7 +571,7 @@ def _log_completed(
 
     if usage and logger.isEnabledFor(logging.DEBUG):
 
-        for node, node_usage in usage.get(
+        for node, u in usage.get(
             "breakdown", {}
         ).items():
 
@@ -481,19 +579,15 @@ def _log_completed(
                 "[run_agent] Usage | %-18s "
                 "in=%d out=%d cost=$%.6f",
                 node,
-                node_usage.get("input", 0),
-                node_usage.get("output", 0),
-                node_usage.get("cost_usd", 0.0),
+                u.get("input", 0),
+                u.get("output", 0),
+                u.get("cost_usd", 0.0),
             )
 
         logger.debug(
             "[run_agent] Reply | %s",
             response_obj.response,
         )
-
-    # --------------------------------------------------------
-    # PRODUCTION SUMMARY
-    # --------------------------------------------------------
 
     try:
 
@@ -517,9 +611,8 @@ def _log_completed(
             duration=duration,
         )
 
-    except Exception as exc:
+    except Exception:
 
         logger.exception(
-            "[run_agent] Production summary formatting failed: %s",
-            exc,
+            "[run_agent] Production summary formatting failed"
         )

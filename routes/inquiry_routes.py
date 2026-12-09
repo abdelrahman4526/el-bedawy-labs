@@ -1,8 +1,9 @@
 import os
-from flask import Blueprint, request, render_template, flash, url_for, redirect, current_app
+from pathlib import Path
+from flask import Blueprint, request, render_template, flash, url_for, redirect, current_app, abort, send_file
 from flask_login import login_required
 
-from models.models import Status
+from models.models import Status, Inquiry, LabService
 from services.domain.inquiry_service import InquiryService
 
 inquiries_bp = Blueprint('inquiries', __name__, url_prefix='/inquiries')
@@ -21,13 +22,9 @@ def _attach_image_info(inquiry):
         return inquiry
 
     # basename بتشتغل صح سواء القيمة مسار كامل قديم أو اسم ملف جديد
-    filename = os.path.basename(inquiry.prescription_img)
-    uploads_dir = os.path.join(current_app.root_path, "static", "uploads")
-    full_path = os.path.join(uploads_dir, filename)
-
-    if os.path.isfile(full_path) and os.path.getsize(full_path) > 0:
+    if _image_path(inquiry) is not None:
         inquiry.image_exists = True
-        inquiry.image_url = url_for('static', filename=f'uploads/{filename}')
+        inquiry.image_url = url_for("inquiries.prescription_image", inquiry_id=inquiry.id)
 
     return inquiry
 
@@ -43,6 +40,8 @@ def list_inquiries():
     pagination, _ = inquiry_service.get_all_inquiries(
         page=page, per_page=10, search=search or None, status=status or None
     )
+    if pagination is None:
+        abort(503, description="تعذر تحميل الاستفسارات")
     for inq in pagination.items:
         _attach_image_info(inq)
 
@@ -72,7 +71,7 @@ def inquiry_detail(inquiry_id):
     return render_template(
         'inquiries/detail.html',
         inquiry=result.inquiry,
-        discounts=InquiryService.DISCOUNTS,
+        services=LabService.query.filter_by(laboratory_id=result.inquiry.laboratory_id).order_by(LabService.name).all(),
     )
 
 
@@ -95,15 +94,44 @@ def confirm_inquiry(inquiry_id):
         flash('يرجى تحديد خدمة واحدة على الأقل.', 'error')
         return redirect(url_for('inquiries.inquiry_detail', inquiry_id=inquiry_id))
 
-    # نوع الخصم اختياري، وأي قيمة مش معروفة بتتتجاهل
-    discount_type = request.form.get('discount_type') or None
-    if discount_type not in InquiryService.DISCOUNTS:
-        discount_type = None
 
     inquiry_service = InquiryService(inquiry_id=inquiry_id)
     success, message = inquiry_service.confirm_and_reply(
-        selected_service_ids, discount_type=discount_type
+        selected_service_ids
     )
 
     flash(message, 'success' if success else 'error')
     return redirect(url_for('inquiries.inquiry_detail', inquiry_id=inquiry_id))
+
+
+def _image_path(inquiry):
+    if not inquiry.prescription_img or inquiry.deleted_at:
+        return None
+    filename = inquiry.prescription_img.replace('\\', '/').rsplit('/', 1)[-1]
+    if not filename or filename in ('.', '..'):
+        return None
+    for directory in (current_app.config.get('PRESCRIPTION_UPLOAD_ROOT') or
+                      os.path.join(current_app.instance_path, 'prescriptions'),
+                      os.path.join(current_app.root_path, 'static', 'uploads')):
+        base = Path(directory).resolve()
+        path = (base / filename).resolve()
+        if path.parent == base and path.is_file() and path.stat().st_size:
+            return path
+    return None
+
+
+@inquiries_bp.get('/<int:inquiry_id>/image')
+@login_required
+def prescription_image(inquiry_id):
+    inquiry = Inquiry.query.get_or_404(inquiry_id)
+    path = _image_path(inquiry)
+    if path is None:
+        abort(404)
+    allowed = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif'}
+    mime = allowed.get(path.suffix.lower())
+    if not mime:
+        abort(404)
+    response = send_file(path, mimetype=mime, conditional=True, max_age=0)
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response

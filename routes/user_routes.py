@@ -10,7 +10,7 @@ users_bp = Blueprint('users', __name__, url_prefix='/users')
 def list_users():
     user_service = UserService()
     all_users = user_service.get_all_users()
-    return render_template('user/user.html', users=all_users)
+    return render_template('users.html', users=all_users)
 
 
 @users_bp.route('/new', methods=['GET', 'POST'])
@@ -27,7 +27,7 @@ def create_user():
         if user:
             return redirect(url_for('users.list_users'))
 
-    return render_template('user/edit_user.html', user=None)
+    return render_template('create_user.html')
 
 
 @users_bp.route('/<int:user_id>/edit', methods=['GET', 'POST'])
@@ -44,10 +44,10 @@ def edit_user(user_id):
         name = request.form.get('name', '').strip()
         password = request.form.get('password', '').strip()
         
-        updated_user, message = user_service.update_user(name=name, password=password)
+        updated_user, message = user_service.update_user(name=name, password=password or None)
         flash(message, 'success' if updated_user else 'error')
 
         if updated_user:
             return redirect(url_for('users.list_users'))
 
-    return render_template('user/edit_user.html', user=user)
+    return render_template('edit_user.html', user=user)

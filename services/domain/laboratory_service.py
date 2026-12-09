@@ -2,7 +2,7 @@ import logging
 
 from sqlalchemy.exc import IntegrityError
 
-from models.models import Lab, db
+from models.models import Lab, Page, db
 
 
 logger = logging.getLogger(__name__)
@@ -310,3 +310,55 @@ class LaboratoryService:
                 "غير محدد",
                 "تعذر جلب معلومات المعمل"
             )
+
+    # ==================================================
+    # GET LABORATORY AND BRANCH CONTEXT FOR AI
+    # ==================================================
+
+    @staticmethod
+    def get_lab_context(platform_id, page_id):
+        """Return branch information scoped to the current conversation."""
+
+        empty_context = {
+            "name": None,
+            "description": None,
+            "current_branch": None,
+            "branches": [],
+        }
+
+        if platform_id is None or not page_id:
+            return empty_context
+
+        page = Page.query.filter_by(
+            platform_id=platform_id,
+            page_id=page_id,
+        ).first()
+
+        if page is None or page.laboratory is None:
+            return empty_context
+
+        lab = page.laboratory
+
+        branches = [
+            {
+                "branch_id": branch.id,
+                "address": branch.address,
+                "phone": branch.phone,
+                "working_hours": branch.working_hours,
+                "whatsapp_number": branch.whatsapp_number,
+            }
+            for branch in sorted(lab.branches, key=lambda branch: branch.id)
+        ]
+
+        current_branch = next(
+            (branch for branch in branches
+             if branch["branch_id"] == page.branch_id),
+            None,
+        )
+
+        return {
+            "name": lab.name,
+            "description": lab.info,
+            "current_branch": current_branch,
+            "branches": branches,
+        }

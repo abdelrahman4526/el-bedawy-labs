@@ -77,7 +77,7 @@
 
     <!-- Inquiries -->
 
-    <a href="{{ url_for('list_inquiries') }}"
+    <a href="{{ url_for('inquiries.list_inquiries') }}"
        class="btn btn-primary btn-lg">
 
       <i data-lucide="file-text"></i>
@@ -96,7 +96,7 @@
 
     <!-- Create Test -->
 
-    <a href="{{ url_for('create_lab') }}"
+    <a href="{{ url_for('test.create_test') }}"
        class="btn btn-outline btn-lg">
 
       <i data-lucide="plus-circle"></i>
@@ -609,7 +609,7 @@
 
   <!-- Inquiries -->
 
-  <a href="{{ url_for('list_inquiries') }}"
+  <a href="{{ url_for('inquiries.list_inquiries') }}"
      class="quick-card">
 
     <div class="quick-icon bg-amber">
@@ -641,7 +641,7 @@
 
   <!-- Home Visits -->
 
-  <a href="{{ url_for('list_bookings') }}"
+  <a href="{{ url_for('bookings.list_bookings') }}"
      class="quick-card">
 
     <div class="quick-icon bg-blue">
@@ -672,7 +672,7 @@
 
   <!-- Lab Tests -->
 
-  <a href="{{ url_for('list_labs') }}"
+  <a href="{{ url_for('test.test_service') }}"
      class="quick-card">
 
     <div class="quick-icon bg-purple">

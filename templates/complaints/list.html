@@ -60,7 +60,7 @@
 
 <!-- Toolbar -->
 <div class="toolbar">
-  <form method="GET" action="{{ url_for('list_complaints') }}" class="toolbar-filters">
+  <form method="GET" action="{{ url_for('complaints.list_complaints') }}" class="toolbar-filters">
     <div class="search-box">
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
@@ -83,7 +83,7 @@
 
     <button type="submit" class="btn btn-primary">بحث</button>
     {% if search or status %}
-    <a href="{{ url_for('list_complaints') }}" class="btn btn-ghost">مسح</a>
+    <a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-ghost">مسح</a>
     {% endif %}
   </form>
 </div>
@@ -128,11 +128,11 @@
           </td>
 
           <td>
-            <form method="POST" action="{{ url_for('update_complaint_status', complaint_id=complaint.id) }}">
+            <form method="POST" action="{{ url_for('complaints.update_complaint_status', complaint_id=complaint.id) }}">
               <select
                 name="status"
                 onchange="this.form.submit()"
-                class="status-select status-{{ complaint.status.value | lower | replace(' ', '-') }}"
+                class="status-select status-{{ (complaint.status.value if complaint.status else "Unknown") | lower | replace(' ', '-') }}"
               >
                 {% for s in statuses %}
                 <option value="{{ s.value }}" {% if complaint.status == s %}selected{% endif %}>{{ s.value }}</option>
@@ -147,11 +147,8 @@
 
           <td>
             <div style="display:flex;gap:.4rem">
-              <a href="{{ url_for('complaint_detail', complaint_id=complaint.id) }}" class="btn btn-ghost btn-sm">عرض</a>
-              <form method="POST" action="{{ url_for('delete_complaint', complaint_id=complaint.id) }}"
-                    onsubmit="return confirm('هل أنت متأكد من حذف هذه الشكوى؟')">
-                <button class="btn btn-danger btn-sm">حذف</button>
-              </form>
+              <a href="{{ url_for('complaints.complaint_detail', complaint_id=complaint.id) }}" class="btn btn-ghost btn-sm">عرض</a>
+              
             </div>
           </td>
         </tr>
@@ -170,18 +167,18 @@
   {% if pagination.pages > 1 %}
   <div class="pagination">
     {% if pagination.has_prev %}
-      <a href="{{ url_for('list_complaints', page=pagination.prev_num, search=search, status=status) }}" class="page-btn">→</a>
+      <a href="{{ url_for('complaints.list_complaints', page=pagination.prev_num, search=search, status=status) }}" class="page-btn">→</a>
     {% endif %}
     {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
       {% if p %}
-        <a href="{{ url_for('list_complaints', page=p, search=search, status=status) }}"
+        <a href="{{ url_for('complaints.list_complaints', page=p, search=search, status=status) }}"
            class="page-btn {% if p == pagination.page %}active{% endif %}">{{ p }}</a>
       {% else %}
         <span class="page-btn" style="opacity:.4">…</span>
       {% endif %}
     {% endfor %}
     {% if pagination.has_next %}
-      <a href="{{ url_for('list_complaints', page=pagination.next_num, search=search, status=status) }}" class="page-btn">←</a>
+      <a href="{{ url_for('complaints.list_complaints', page=pagination.next_num, search=search, status=status) }}" class="page-btn">←</a>
     {% endif %}
   </div>
   {% endif %}

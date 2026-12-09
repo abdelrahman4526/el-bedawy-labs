@@ -5,7 +5,7 @@
 {% block topbar_sub %}رقم الاستفسار: #{{ inquiry.id }}{% endblock %}
 
 {% block topbar_actions %}
-<a href="{{ url_for('list_inquiries') }}" class="btn btn-ghost">→ رجوع للقائمة</a>
+<a href="{{ url_for('inquiries.list_inquiries') }}" class="btn btn-ghost">→ رجوع للقائمة</a>
 {% endblock %}
 
 {% block content %}
@@ -24,9 +24,9 @@
       <span class="card-title">صورة الوصفة الطبية</span>
     </div>
     <div style="padding:1.25rem">
-      {% if inquiry.prescription_img %}
+      {% if inquiry.image_exists %}
         <img
-          src="{{ url_for('static', filename='uploads/' + inquiry.prescription_img) }}"
+          src="{{ inquiry.image_url }}"
           alt="وصفة طبية"
           style="width:100%;border-radius:10px;border:1px solid var(--border);object-fit:contain;max-height:420px"
         >
@@ -65,7 +65,7 @@
 
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span class="text-muted">الحالة الحالية</span>
-          <span class="pill pill-{{ inquiry.status.value | lower | replace(' ', '-') }}">{{ inquiry.status.value }}</span>
+          <span class="pill pill-{{ (inquiry.status.value if inquiry.status else "Unknown") | lower | replace(' ', '-') }}">{{ (inquiry.status.value if inquiry.status else "Unknown") }}</span>
         </div>
       </div>
     </div>
@@ -125,10 +125,10 @@
         <span class="card-title">تحديث الحالة</span>
       </div>
       <div style="padding:1.25rem">
-        <form method="POST" action="{{ url_for('update_inquiry_status', inquiry_id=inquiry.id) }}" style="display:flex;gap:.75rem;align-items:center">
+        <form method="POST" action="{{ url_for('inquiries.update_inquiry_status', inquiry_id=inquiry.id) }}" style="display:flex;gap:.75rem;align-items:center">
           <select name="status" class="form-control" style="flex:1">
             {% for s in ['Pending','Reviewed','Attended','No Show'] %}
-            <option value="{{ s }}" {% if inquiry.status.value == s %}selected{% endif %}>{{ s }}</option>
+            <option value="{{ s }}" {% if (inquiry.status.value if inquiry.status else "Unknown") == s %}selected{% endif %}>{{ s }}</option>
             {% endfor %}
           </select>
           <button type="submit" class="btn btn-primary">حفظ</button>
@@ -137,7 +137,7 @@
     </div>
 
     <!-- Confirm Services Section -->
-    {% if inquiry.status.value == 'Pending' %}
+    {% if (inquiry.status.value if inquiry.status else "Unknown") == 'Pending' %}
     <div class="card" style="margin-top:1.5rem">
       <div class="card-header">
         <span class="card-title">تحديد التحاليل وتأكيد الروشتة</span>
@@ -145,7 +145,7 @@
       <div style="padding:1.25rem">
         <input type="text" id="serviceSearch" class="form-control" placeholder="ابحث عن التحليل هنا..." style="margin-bottom:1rem">
         
-        <form method="POST" action="{{ url_for('confirm_inquiry', inquiry_id=inquiry.id) }}">
+        <form method="POST" action="{{ url_for('inquiries.confirm_inquiry', inquiry_id=inquiry.id) }}">
           <div id="servicesList" style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; background: var(--bg-hover);">
             {% for s in services %}
             <div class="service-item" style="display:flex; align-items:center; gap:0.5rem; padding:0.4rem 0;" data-name="{{ s.name|lower }}">
@@ -157,7 +157,7 @@
             {% endfor %}
           </div>
           
-          <button type="submit" class="btn btn-primary" style="width:100%">تأكيد وإرسال للمريض عبر فيسبوك</button>
+          <button type="submit" class="btn btn-primary" style="width:100%">تأكيد وإرسال للمريض</button>
         </form>
       </div>
     </div>
@@ -195,10 +195,7 @@
 
 <!-- Delete -->
 <div style="margin-top:1.5rem;display:flex;justify-content:flex-start">
-  <form method="POST" action="{{ url_for('delete_inquiry', inquiry_id=inquiry.id) }}"
-        onsubmit="return confirm('هل أنت متأكد من حذف هذا الاستفسار؟')">
-    <button class="btn btn-danger">حذف الاستفسار</button>
-  </form>
+  
 </div>
 
 {% endblock %}

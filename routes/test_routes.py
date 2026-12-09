@@ -1,6 +1,7 @@
 from flask import Blueprint, request, render_template, redirect, url_for, flash, jsonify
 from flask_login import login_required
 from services.domain.tests_service import TestsService
+from models.models import LabService
 
 test_bp = Blueprint("test", __name__)
 
@@ -21,9 +22,13 @@ def test_service():
     if pagination is None and message:
         flash(message, "error")
 
+    query = LabService.query
+    if laboratory_id is not None:
+        query = query.filter_by(laboratory_id=laboratory_id)
+    stats = {"total": query.count(), "with_specimen": query.filter(LabService.sample_type.isnot(None), LabService.sample_type != "").count(), "with_instructions": query.filter(LabService.patient_instructions.isnot(None), LabService.patient_instructions != "").count()}
     return render_template(
-        "test/test_service.html",
-        services=services,
+        "labs/list.html",
+        services=services, labs=services, stats=stats,
         pagination=pagination,
         search=search,
         page=page,

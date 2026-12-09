@@ -5,7 +5,7 @@
 {% block topbar_sub %}رقم الشكوى: #{{ complaint.id }}{% endblock %}
 
 {% block topbar_actions %}
-<a href="{{ url_for('list_complaints') }}" class="btn btn-ghost">→ رجوع للقائمة</a>
+<a href="{{ url_for('complaints.list_complaints') }}" class="btn btn-ghost">→ رجوع للقائمة</a>
 {% endblock %}
 
 {% block content %}
@@ -55,7 +55,7 @@
 
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span class="text-muted">الحالة الحالية</span>
-          <span class="pill pill-{{ complaint.status.value | lower | replace(' ', '-') }}">{{ complaint.status.value }}</span>
+          <span class="pill pill-{{ (complaint.status.value if complaint.status else "Unknown") | lower | replace(' ', '-') }}">{{ (complaint.status.value if complaint.status else "Unknown") }}</span>
         </div>
       </div>
     </div>
@@ -66,10 +66,10 @@
         <span class="card-title">تحديث الحالة</span>
       </div>
       <div style="padding:1.25rem">
-        <form method="POST" action="{{ url_for('update_complaint_status', complaint_id=complaint.id) }}" style="display:flex;gap:.75rem;align-items:center">
+        <form method="POST" action="{{ url_for('complaints.update_complaint_status', complaint_id=complaint.id) }}" style="display:flex;gap:.75rem;align-items:center">
           <select name="status" class="form-control" style="flex:1">
             {% for s in ['Pending','Reviewed','Attended','No Show'] %}
-            <option value="{{ s }}" {% if complaint.status.value == s %}selected{% endif %}>{{ s }}</option>
+            <option value="{{ s }}" {% if (complaint.status.value if complaint.status else "Unknown") == s %}selected{% endif %}>{{ s }}</option>
             {% endfor %}
           </select>
           <button type="submit" class="btn btn-primary">حفظ</button>
@@ -82,10 +82,7 @@
 
 <!-- Delete -->
 <div style="margin-top:1.5rem;display:flex;justify-content:flex-start">
-  <form method="POST" action="{{ url_for('delete_complaint', complaint_id=complaint.id) }}"
-        onsubmit="return confirm('هل أنت متأكد من حذف هذه الشكوى؟')">
-    <button class="btn btn-danger">حذف الشكوى</button>
-  </form>
+  
 </div>
 
 {% endblock %}

@@ -4,7 +4,7 @@
 {% block topbar_sub %}عرض الهيكل التنظيمي للمعمل الرئيسي والفروع التابعة له{% endblock %}
 
 {% block topbar_actions %}
-  <a href="{{ url_for('create_branch') }}" class="btn btn-primary">
+  <a href="{{ url_for('laboratory.create_branch', lab_id=laboratory.id) }}" class="btn btn-primary">
     <i data-lucide="plus" style="width:16px;height:16px;"></i>
     إضافة فرع جديد
   </a>
@@ -43,7 +43,7 @@
     <div>
       <span class="text-muted" style="font-size: 0.85rem; font-weight: 500;">التحاليل والخدمات</span>
       <div style="font-size: 1.75rem; font-weight: 800; color: #8b5cf6; margin-top: 0.25rem;">
-        {{ laboratory.services|length if laboratory and laboratory.services else 0 }}
+        {{ laboratory.lab_services|length if laboratory and laboratory.lab_services else 0 }}
       </div>
     </div>
     <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(139, 92, 246, 0.12); color: #8b5cf6; display: flex; align-items: center; justify-content: center;">
@@ -70,12 +70,12 @@
 
     <div style="display: flex; gap: 0.6rem; align-items: center;">
       {% if laboratory %}
-      <a href="{{ url_for('edit_laboratory', lab_id=laboratory.id) }}" class="btn btn-ghost" style="background: rgba(255, 255, 255, 0.1); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.2);">
+      <a href="{{ url_for('laboratory.edit_laboratory', lab_id=laboratory.id) }}" class="btn btn-ghost" style="background: rgba(255, 255, 255, 0.1); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.2);">
         <i data-lucide="edit-3" style="width: 15px; height: 15px;"></i>
         تعديل المعمل الرئيسي
       </a>
       {% endif %}
-      <a href="{{ url_for('create_branch') }}" class="btn btn-primary">
+      <a href="{{ url_for('laboratory.create_branch', lab_id=laboratory.id) }}" class="btn btn-primary">
         <i data-lucide="plus-circle" style="width: 15px; height: 15px;"></i>
         إضافة فرع
       </a>
@@ -85,7 +85,7 @@
 
 <!-- ── BRANCHES TOOLBAR ────────────────────────────────────── -->
 <div class="toolbar" style="margin-bottom: 1.25rem;">
-  <form method="GET" action="{{ url_for('list_branches') }}" class="toolbar-filters" style="width: 100%;">
+  <form method="GET" action="{{ url_for('laboratory.list_branches', lab_id=laboratory.id) }}" class="toolbar-filters" style="width: 100%;">
     <div class="search-box" style="flex: 1;">
       <i data-lucide="search" style="width: 16px; height: 16px;"></i>
       <input
@@ -98,7 +98,7 @@
     </div>
     <button type="submit" class="btn btn-primary">بحث</button>
     {% if search %}
-      <a href="{{ url_for('list_branches') }}" class="btn btn-ghost">مسح</a>
+      <a href="{{ url_for('laboratory.list_branches', lab_id=laboratory.id) }}" class="btn btn-ghost">مسح</a>
     {% endif %}
   </form>
 </div>
@@ -147,10 +147,10 @@
     </div>
 
     <div style="display: flex; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--surface-border); margin-top: auto;">
-      <a href="{{ url_for('edit_branch', branch_id=branch.id) }}" class="btn btn-ghost btn-sm" style="flex: 1; justify-content: center;">
+      <a href="{{ url_for('laboratory.edit_branch', branch_id=branch.id) }}" class="btn btn-ghost btn-sm" style="flex: 1; justify-content: center;">
         <i data-lucide="edit-2" style="width: 14px; height: 14px;"></i> تعديل
       </a>
-      <form method="POST" action="{{ url_for('delete_branch', branch_id=branch.id) }}" style="flex: 1;" onsubmit="event.preventDefault(); confirmDelete(this);">
+      <form method="POST" action="{{ url_for('laboratory.delete_branch', branch_id=branch.id) }}" style="flex: 1;" onsubmit="event.preventDefault(); confirmDelete(this);">
         <button type="submit" class="btn btn-danger btn-sm" style="width: 100%; justify-content: center;">
           <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i> حذف
         </button>
@@ -162,7 +162,7 @@
     <i data-lucide="building" style="width: 48px; height: 48px; margin-bottom: 1rem; opacity: 0.4;"></i>
     <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem;">لا توجد فروع مسجلة حتى الآن</h3>
     <p style="font-size: 0.9rem; margin-bottom: 1.25rem;">يمكنك إضافة أول فرع للمعمل الرئيسي بسهولة.</p>
-    <a href="{{ url_for('create_branch') }}" class="btn btn-primary">إضافة فرع جديد</a>
+    <a href="{{ url_for('laboratory.create_branch', lab_id=laboratory.id) }}" class="btn btn-primary">إضافة فرع جديد</a>
   </div>
   {% endfor %}
 </div>
@@ -171,18 +171,18 @@
 {% if pagination and pagination.pages > 1 %}
 <div class="pagination" style="margin-top: 1.75rem; display: flex; justify-content: center; gap: 0.5rem;">
   {% if pagination.has_prev %}
-    <a href="{{ url_for('list_branches', page=pagination.prev_num, search=search) }}" class="page-btn">→</a>
+    <a href="{{ url_for('laboratory.list_branches', lab_id=laboratory.id, page=pagination.prev_num, search=search) }}" class="page-btn">→</a>
   {% endif %}
   {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
     {% if p %}
-      <a href="{{ url_for('list_branches', page=p, search=search) }}"
+      <a href="{{ url_for('laboratory.list_branches', lab_id=laboratory.id, page=p, search=search) }}"
          class="page-btn {% if p == pagination.page %}active{% endif %}">{{ p }}</a>
     {% else %}
       <span class="page-btn" style="opacity:.4">…</span>
     {% endif %}
   {% endfor %}
   {% if pagination.has_next %}
-    <a href="{{ url_for('list_branches', page=pagination.next_num, search=search) }}" class="page-btn">←</a>
+    <a href="{{ url_for('laboratory.list_branches', lab_id=laboratory.id, page=pagination.next_num, search=search) }}" class="page-btn">←</a>
   {% endif %}
 </div>
 {% endif %}

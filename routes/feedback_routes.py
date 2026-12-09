@@ -19,7 +19,11 @@ def submit_feedback_page(reference_id):
 @feedbacks_bp.route("/api/feedback", methods=["POST"])
 def submit_feedback():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(success=False, error="بيانات غير صحيحة"), 400
     feedback_service = FeedbackService()
+    if not feedback_service.get_visit_by_reference(data.get("reference_id")):
+        return jsonify(success=False, error="الحجز غير موجود"), 404
     success, message, status_code = feedback_service.submit_feedback(data)
     
     return jsonify({

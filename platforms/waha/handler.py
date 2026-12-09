@@ -1,6 +1,7 @@
 import base64
 import logging
 import os
+import re
 from urllib.parse import quote, unquote, urlparse
 
 from flask import current_app, has_app_context
@@ -201,6 +202,57 @@ class WahaHandler(BaseHandler):
                 )
             except Exception:
                 logger.warning("[WAHA DOWNLOAD] Alert failed")
+            return None
+
+    def resolve_phone_number(self, sender_id: str) -> str | None:
+        """Resolve a WhatsApp ID to an international phone number, never a LID."""
+        if not isinstance(sender_id, str):
+            return None
+
+        sender_id = sender_id.strip()
+        try:
+            if sender_id.endswith("@lid"):
+                lid = sender_id.split("@", 1)[0]
+                if not lid.isascii() or not lid.isdigit():
+                    return None
+
+                url = (
+                    f"{self.base_url.rstrip('/')}/api/"
+                    f"{quote(self.session, safe='')}/lids/"
+                    f"{quote(lid, safe='')}"
+                )
+                response = http_client.session.get(
+                    url, headers=self.headers, timeout=(5, 10),
+                    allow_redirects=False,
+                )
+                if response.status_code != 200:
+                    logger.warning("[WAHA PHONE] Resolution failed | status=%s", response.status_code)
+                    return None
+                data = response.json()
+                if not isinstance(data, dict):
+                    return None
+                returned_lid = data.get("lid")
+                if returned_lid is not None and returned_lid not in (lid, sender_id):
+                    return None
+                phone_id = data.get("pn")
+            elif sender_id.endswith(("@c.us", "@s.whatsapp.net")):
+                phone_id = sender_id
+            else:
+                return None
+
+            if not isinstance(phone_id, str):
+                return None
+            phone_id = phone_id.strip()
+            if "@" in phone_id and not phone_id.endswith(("@c.us", "@s.whatsapp.net")):
+                return None
+            phone_number = phone_id.split("@", 1)[0]
+            if not phone_number.startswith("+"):
+                phone_number = f"+{phone_number}"
+            if not re.fullmatch(r"\+[1-9][0-9]{1,14}", phone_number):
+                return None
+            return phone_number
+        except Exception as exc:
+            logger.warning("[WAHA PHONE] Resolution error | type=%s", type(exc).__name__)
             return None
 
     def resolve_contact_aliases(self, chat_id):

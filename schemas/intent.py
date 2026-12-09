@@ -10,6 +10,7 @@ class IntentType(str, Enum):
     COMPLAINT = "complaint"
     DIRECT = "direct"
     LABRESULTS = "labresults"
+    FALLBACK = "fallback"
 
 
 class RefinedQuery(BaseModel):
@@ -17,7 +18,7 @@ class RefinedQuery(BaseModel):
     query: str = Field(
         ...,
         min_length=1,
-        description="Exact standardized name of ONE distinct lab test, panel, or bundle. Do not include a semantic description or explanation."
+        description="Exact standardized name of ONE distinct lab test or panel. Do not include a semantic description or explanation."
     )
 
     aliases: List[str] = Field(
@@ -48,10 +49,5 @@ class IntentResponse(BaseModel):
 
     refined_queries: List[RefinedQuery] = Field(
         ...,
-        description="One RefinedQuery per requested lab test/panel/bundle. Empty list [] if no lab retrieval is needed. The key must always be included."
-    )
-
-    is_bundle_query: bool = Field(
-        ...,
-        description="True ONLY if the user is explicitly asking about bundles, checkup offers, or packages."
+        description="One RefinedQuery per requested lab test/panel. Empty list [] for fallback or if no lab retrieval is needed. The key must always be included."
     )

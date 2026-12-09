@@ -10,7 +10,7 @@ from flask import Blueprint, current_app, jsonify, render_template
 from flask_login import login_required
 from sqlalchemy import text
 
-from models.models import db, User, Booking, Inquiry, Complaint, Laboratory, LabService
+from models.models import db, User, Homevisit, Inquiry, Complaint, Laboratory, LabService
 
 try:
     import psutil
@@ -239,7 +239,7 @@ def health_api_status():
 
     counts = {
         "users": _safe_count(User),
-        "bookings": _safe_count(Booking),
+        "bookings": _safe_count(Homevisit),
         "inquiries": _safe_count(Inquiry),
         "complaints": _safe_count(Complaint),
         "laboratories": _safe_count(Laboratory),

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}إعدادات البريد الإلكتروني — معامل الدكتور بديوي{% endblock %}
+{% block topbar_title %}إعدادات البريد الإلكتروني{% endblock %}
+{% block topbar_sub %}إدارة ربط Gmail وتحديد عناوين استقبال إشعارات المعمل{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gmail_settings.css', v='1') }}">
+{% endblock %}
+
+{% block content %}
+<section class="gm-settings" dir="rtl">
+  {% if status == 'gmail_success' %}
+  <div class="gm-notice" role="status"><i data-lucide="check-circle"></i> تم ربط حساب Gmail بنجاح.</div>
+  {% endif %}
+
+  <div class="gm-hero">
+    <div class="gm-hero-icon"><i data-lucide="mail"></i></div>
+    <div><h2>البريد الإلكتروني للمعمل</h2><p>ربط حساب الإرسال وإدارة مستلمي الإشعارات من مكان واحد.</p></div>
+  </div>
+
+  <div class="gm-grid">
+    <article class="gm-card">
+      <div class="gm-card-head">
+        <div class="gm-icon"><i data-lucide="link"></i></div>
+        <div><h3>ربط حساب Gmail</h3><p>الحساب المستخدم لإرسال الإشعارات.</p></div>
+      </div>
+      <div class="gm-connection">
+        <span class="gm-badge {{ 'gm-connected' if gmail_connected else 'gm-disconnected' }}"><span></span>{{ 'متصل' if gmail_connected else 'غير متصل' }}</span>
+        <p>{{ 'بيانات الربط محفوظة. يمكنك إعادة الربط عند الحاجة.' if gmail_connected else 'اربط حساب Gmail لتفعيل إمكانية إرسال البريد من النظام.' }}</p>
+      </div>
+      <a class="gm-button gm-primary" href="{{ url_for('gmail_auth.connect_gmail') }}"><i data-lucide="{{ 'refresh-cw' if gmail_connected else 'link' }}"></i>{{ 'إعادة ربط Gmail' if gmail_connected else 'ربط حساب Gmail' }}</a>
+      <div class="gm-hint"><i data-lucide="shield-check"></i><span>يتم تفويض الحساب عبر صفحة Google الرسمية.</span></div>
+    </article>
+
+    <article class="gm-card">
+      <div class="gm-card-head">
+        <div class="gm-icon"><i data-lucide="mail-plus"></i></div>
+        <div><h3>إيميلات استقبال الإشعارات</h3><p>يمكن تسجيل ثلاثة عناوين بحد أقصى.</p></div>
+      </div>
+      <form id="gmRecipientForm">
+        {% for n in range(1, 4) %}
+        <label class="gm-label" for="gmEmail{{ n }}">البريد الإلكتروني {{ n }}{% if n == 1 %} <span class="gm-required">*</span>{% else %} <small>اختياري</small>{% endif %}</label>
+        <input class="gm-input" id="gmEmail{{ n }}" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" {% if n == 1 %}required{% endif %}>
+        {% endfor %}
+        <div class="gm-form-actions">
+          <button class="gm-button gm-primary" id="gmSave" type="submit"><i data-lucide="save"></i><span>حفظ الإيميلات</span></button>
+          <p id="gmStatus" class="gm-feedback" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </article>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+(() => {
+  const form = document.getElementById('gmRecipientForm');
+  const fields = [1, 2, 3].map(n => document.getElementById(`gmEmail${n}`));
+  const status = document.getElementById('gmStatus');
+  const save = document.getElementById('gmSave');
+  const buttonText = save.querySelector('span');
+  let existing = {{ emails_json | default('[]', true) | tojson }};
+  if (typeof existing === 'string') {
+    try { existing = JSON.parse(existing); } catch (_) { existing = []; }
+  }
+  if (Array.isArray(existing)) fields.forEach((field, i) => { field.value = existing[i] || ''; });
+
+  function showStatus(message, ok) {
+    status.textContent = message;
+    status.className = 'gm-feedback ' + (ok ? 'gm-feedback-success' : 'gm-feedback-error');
+  }
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const emails = fields.map(field => field.value.trim()).filter(Boolean);
+    if (!emails.length) return showStatus('برجاء إدخال إيميل واحد على الأقل.', false);
+    if (new Set(emails.map(email => email.toLowerCase())).size !== emails.length) {
+      return showStatus('برجاء عدم تكرار عناوين البريد الإلكتروني.', false);
+    }
+    save.disabled = true;
+    buttonText.textContent = 'جارٍ الحفظ…';
+    status.textContent = '';
+    try {
+      const response = await fetch({{ url_for('gmail_auth.save_recipient') | tojson }}, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: JSON.stringify({emails})
+      });
+      if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('Unexpected response');
+      }
+      const result = await response.json();
+      showStatus(result.message || (response.ok && result.success ? 'تم الحفظ بنجاح.' : 'تعذر الحفظ.'), response.ok && result.success === true);
+    } catch (_) {
+      showStatus('تعذر حفظ الإيميلات. تأكد من تسجيل الدخول وحاول مرة أخرى.', false);
+    } finally {
+      save.disabled = false;
+      buttonText.textContent = 'حفظ الإيميلات';
+    }
+  });
+})();
+</script>
+{% endblock %}

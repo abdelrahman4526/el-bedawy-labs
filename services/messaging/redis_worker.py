@@ -430,17 +430,18 @@ def process_conversation(
                 text=combined_text,
             )
 
-            reply, pdf_bytes, visit_reference = run_agent(
+            reply, pdf_bytes, visit_reference, handover_requested = run_agent(
                 incoming,
                 ocr_usage=None,
                 laboratory_id=page.laboratory_id,
+                include_handover=True,
             )
 
             _require_ownership(r, conversation_key, owner_token, heartbeat_script)
 
             # run_agent commits its own writes. Start a fresh MySQL read for handover.
             db.session.rollback()
-            if reply is None or client_service.is_handover():
+            if (reply is None and not handover_requested) or client_service.is_handover():
                 logger.info(
                     "[WORKER] AI reply skipped | no reply or handover active | conversation=%s",
                     conversation_key,
@@ -449,7 +450,39 @@ def process_conversation(
                 return
 
             _require_ownership(r, conversation_key, owner_token, heartbeat_script)
-            _send_reply(handler, sender_id, reply, pdf_bytes, visit_reference)
+            if handover_requested:
+                # Only this worker sends the transfer acknowledgment. It must
+                # precede the handover flag because _send_reply blocks AI sends
+                # when handover is active. Activate even if sending fails.
+                sent = False
+                try:
+                    sent = _send_reply(
+                        handler, sender_id, reply, None, None,
+                        platform_id=platform_id, page_id=page_id,
+                    ) is True
+                except Exception:
+                    db.session.rollback()
+                    logger.exception("[WORKER] Handover acknowledgment failed")
+                finally:
+                    client_service.update_handover(True)
+                    # Verify persistence rather than assuming the method succeeded.
+                    db.session.rollback()
+                    if not client_service.is_handover():
+                        raise RuntimeError("Could not persist human handover")
+                if sent:
+                    try:
+                        client_service.save_chat_exchange(
+                            user_message=combined_text,
+                            bot_reply=reply,
+                            sender_type="ai",
+                        )
+                    except Exception:
+                        db.session.rollback()
+                        logger.exception("[WORKER] Could not save handover exchange")
+                logger.info("[WORKER] Human handover enabled | conversation=%s", conversation_key)
+            else:
+                _send_reply(handler, sender_id, reply, pdf_bytes, visit_reference,
+                            platform_id=platform_id, page_id=page_id)
 
             _require_ownership(r, conversation_key, owner_token, heartbeat_script)
             finished = _finish_processing(r, conversation_key, owner_token, finish_script)

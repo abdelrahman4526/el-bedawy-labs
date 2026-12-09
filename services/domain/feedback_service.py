@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import case, func
 
 from models.models import db, Feedback
-from services.domain.homevisit_service import BookingService
+from services.domain.homevisit_service import HomevisitService
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ class FeedbackService:
         ref = reference_id or self.reference_id
         if not ref:
             return None
-        return BookingService.get_booking_by_ref(ref)
+        return HomevisitService.get_homevisit_by_ref(ref)
 
     def submit_feedback(self, data):
         """
