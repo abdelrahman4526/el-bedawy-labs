@@ -13,7 +13,7 @@
 {% block content %}
 
 <!-- ── STATS ROW ───────────────────────────────────────────── -->
-<div class="stats-grid mb-4" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+<div class="stats-grid mb-4" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
   
   <div class="card" style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; border-radius: var(--radius-md);">
     <div>
@@ -22,7 +22,7 @@
         {{ stats.total }}
       </div>
     </div>
-    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(99, 102, 241, 0.12); color: var(--primary); display: flex; align-items: center; justify-content: center;">
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(212, 154, 42, 0.12); color: var(--primary); display: flex; align-items: center; justify-content: center;">
       <i data-lucide="calendar-check" style="width: 22px; height: 22px;"></i>
     </div>
   </div>
@@ -66,10 +66,10 @@
 </div>
 
 <!-- ── HERO HEADER CARD ────────────────────────────────────── -->
-<div class="card mb-4" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; padding: 1.75rem; border-radius: var(--radius-lg); border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 1.75rem; box-shadow: var(--shadow-md);">
+<div class="card mb-4" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; padding: 1.75rem; border-radius: var(--radius-lg); border: 1px solid rgba(212, 154, 42, 0.3); margin-bottom: 1.75rem; box-shadow: var(--shadow-md);">
   <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
     <div>
-      <span style="display: inline-flex; align-items: center; gap: 6px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.4); color: #a5b4fc; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.75rem;">
+      <span style="display: inline-flex; align-items: center; gap: 6px; background: rgba(212, 154, 42, 0.2); border: 1px solid rgba(212, 154, 42, 0.4); color: #f2cb7e; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.75rem;">
         <i data-lucide="truck" style="width: 14px; height: 14px;"></i> خدمة السحب المنزلي المباشر
       </span>
       <h2 style="font-size: 1.6rem; font-weight: 800; margin-bottom: 0.5rem; color: #ffffff;">جدول زيارات سحب العينات المنزلية</h2>
@@ -129,13 +129,13 @@
 </div>
 
 <!-- ── BOOKINGS CARDS GRID ─────────────────────────────────── -->
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.25rem;">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 1.25rem;">
   {% for visit in bookings %}
   <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between; border-radius: var(--radius-md); border: 1px solid var(--surface-border); transition: var(--transition);">
     <div>
       <!-- Card Top Info -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <code style="background: rgba(99, 102, 241, 0.12); color: #818cf8; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
+        <code style="background: rgba(212, 154, 42, 0.12); color: #87580b; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
           #{{ visit.reference_id }}
         </code>
 
@@ -189,8 +189,8 @@
 
         {% if visit.comes_from %}
         <div style="display: flex; align-items: center; gap: 8px;">
-          <i data-lucide="share-2" style="width: 15px; height: 15px; color: #8b5cf6;"></i>
-          <span>المصدر: <span class="badge" style="background: rgba(139, 92, 246, 0.1); color: #8b5cf6; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">{{ visit.comes_from }}</span></span>
+          <i data-lucide="share-2" style="width: 15px; height: 15px; color: #87580b;"></i>
+          <span>المصدر: <span class="badge" style="background: rgba(212, 154, 42, 0.1); color: #87580b; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">{{ visit.comes_from }}</span></span>
         </div>
         {% endif %}
 

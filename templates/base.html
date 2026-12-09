@@ -15,24 +15,22 @@
 
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
 
-  <link rel="stylesheet"
-        href="{{ url_for('static', filename='css/style.css') }}">
-
-  {% if request.blueprint == 'test' %}
-  <link rel="stylesheet"
-        href="{{ url_for('static', filename='css/test_service.css', v='2') }}">
-  {% endif %}
+  {# Shared design system: all pages use the same complete foundation. #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_ui.css', v='badiwi-20261210-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='badiwi-20261210-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/test_service.css', v='badiwi-20261210-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gmail_settings.css', v='badiwi-20261210-2') }}">
 
   {% block head %}{% endblock %}
 </head>
 
-<body>
+<body class="badiwi-app ui-rebuilt">
 
 <!-- Mobile Sidebar Toggle -->
 
-<button class="sidebar-toggle"
+<button type="button" class="sidebar-toggle"
         id="sidebarToggle"
-        aria-label="فتح القائمة">
+        aria-label="فتح القائمة" aria-controls="sidebar" aria-expanded="false">
 
   <i data-lucide="menu"></i>
 
@@ -469,6 +467,7 @@
   function openSidebar() {
 
     sidebar.classList.add('open');
+    sidebarToggle.setAttribute('aria-expanded', 'true');
 
     sidebarOverlay.classList.add('open');
 
@@ -477,6 +476,7 @@
   function closeSidebar() {
 
     sidebar.classList.remove('open');
+    sidebarToggle.setAttribute('aria-expanded', 'false');
 
     sidebarOverlay.classList.remove('open');
 
@@ -493,6 +493,8 @@
     sidebarOverlay.addEventListener('click', closeSidebar);
 
   }
+
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeSidebar(); closeDeleteModal(); } });
 
   // Delete Modal
 

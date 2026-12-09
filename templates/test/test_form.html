@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}
-{% if is_edit and service %}تعديل التحليل الطبي — {{ service.name }}{% else %}إضافة تحليل طبي جديد{% endif %} —معامل ا.د/ حجازى العبودى
+{% if is_edit and service %}تعديل التحليل الطبي — {{ service.name }}{% else %}إضافة تحليل طبي جديد{% endif %} —معامل الدكتور بديوي
 {% endblock %}
 
 {% block topbar_title %}
@@ -241,7 +241,7 @@
         </div>
 
         <!-- 3 & 4. Keywords and Aliases (2-Column Grid) -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px;" class="basic-info-grid">
+        <div class="basic-info-grid tf-two-columns">
 
           <!-- Keywords -->
           <div>

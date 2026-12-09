@@ -13,7 +13,7 @@
 {% block content %}
 
 <!-- ── STATS ROW ───────────────────────────────────────────── -->
-<div class="stats-grid mb-4" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+<div class="stats-grid mb-4" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
   
   <div class="card" style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; border-radius: var(--radius-md);">
     <div>
@@ -22,7 +22,7 @@
         {{ pagination.total if pagination else branches|length }}
       </div>
     </div>
-    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(99, 102, 241, 0.12); color: var(--primary); display: flex; align-items: center; justify-content: center;">
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(212, 154, 42, 0.12); color: var(--primary); display: flex; align-items: center; justify-content: center;">
       <i data-lucide="git-branch" style="width: 22px; height: 22px;"></i>
     </div>
   </div>
@@ -42,11 +42,11 @@
   <div class="card" style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; border-radius: var(--radius-md);">
     <div>
       <span class="text-muted" style="font-size: 0.85rem; font-weight: 500;">التحاليل والخدمات</span>
-      <div style="font-size: 1.75rem; font-weight: 800; color: #8b5cf6; margin-top: 0.25rem;">
+      <div style="font-size: 1.75rem; font-weight: 800; color: #87580b; margin-top: 0.25rem;">
         {{ laboratory.lab_services|length if laboratory and laboratory.lab_services else 0 }}
       </div>
     </div>
-    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(139, 92, 246, 0.12); color: #8b5cf6; display: flex; align-items: center; justify-content: center;">
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(212, 154, 42, 0.12); color: #87580b; display: flex; align-items: center; justify-content: center;">
       <i data-lucide="flask-conical" style="width: 22px; height: 22px;"></i>
     </div>
   </div>
@@ -54,10 +54,10 @@
 </div>
 
 <!-- ── MAIN LABORATORY HERO CARD ───────────────────────────── -->
-<div class="card mb-4" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; padding: 1.75rem; border-radius: var(--radius-lg); border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 1.75rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
+<div class="card mb-4" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #ffffff; padding: 1.75rem; border-radius: var(--radius-lg); border: 1px solid rgba(212, 154, 42, 0.3); margin-bottom: 1.75rem; box-shadow: var(--shadow-md); position: relative; overflow: hidden;">
   <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; position: relative; z-index: 2;">
     <div>
-      <span style="display: inline-flex; align-items: center; gap: 6px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.4); color: #a5b4fc; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.75rem;">
+      <span style="display: inline-flex; align-items: center; gap: 6px; background: rgba(212, 154, 42, 0.2); border: 1px solid rgba(212, 154, 42, 0.4); color: #f2cb7e; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.75rem;">
         <i data-lucide="crown" style="width: 14px; height: 14px;"></i> المعمل الرئيسي (المقر الإداري)
       </span>
       <h2 style="font-size: 1.6rem; font-weight: 800; margin-bottom: 0.5rem; color: #ffffff;">
@@ -104,7 +104,7 @@
 </div>
 
 <!-- ── BRANCHES GRID LIST ──────────────────────────────────── -->
-<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem;">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 1.25rem;">
   {% for branch in branches %}
   <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between; border-radius: var(--radius-md); border: 1px solid var(--surface-border); transition: var(--transition);">
     <div>
@@ -112,7 +112,7 @@
         <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(16, 185, 129, 0.12); color: #10b981; display: flex; align-items: center; justify-content: center;">
           <i data-lucide="map-pin" style="width: 18px; height: 18px;"></i>
         </div>
-        <span class="badge" style="background: rgba(99, 102, 241, 0.1); color: var(--primary); font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px;">
+        <span class="badge" style="background: rgba(212, 154, 42, 0.1); color: var(--primary); font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 20px;">
           فرع #{{ branch.id }}
         </span>
       </div>
