@@ -4,11 +4,6 @@
 {% block topbar_title %}إعدادات البريد الإلكتروني{% endblock %}
 {% block topbar_sub %}إدارة ربط Gmail وتحديد عناوين استقبال إشعارات المعمل{% endblock %}
 
-{% block head %}
-{{ super() }}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/gmail_settings.css', v='1') }}">
-{% endblock %}
-
 {% block content %}
 <section class="gm-settings" dir="rtl">
   {% if status == 'gmail_success' %}
