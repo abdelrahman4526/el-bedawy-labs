@@ -6,7 +6,7 @@
 {% block content %}
 
 <div class="card">
-  <form action="{{ url_for('create_platform') }}" method="POST">
+  <form action="{{ url_for('platforms.create_platform') }}" method="POST">
     <div class="form-grid">
 
       <div class="form-group full-width">
@@ -17,7 +17,7 @@
     </div>
     <div class="form-actions">
       <button type="submit" class="btn btn-primary btn-submit">حفظ</button>
-      <a href="{{ url_for('list_platforms') }}" class="btn btn-ghost">رجوع</a>
+      <a href="{{ url_for('platforms.list_platforms') }}" class="btn btn-ghost">رجوع</a>
     </div>
   </form>
 </div>

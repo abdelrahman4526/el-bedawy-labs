@@ -56,3 +56,14 @@ Thumbs.db
 # Docker Local Data
 postgres_data/
 redis_data/
+.env
+.venv/
+__pycache__/
+*.pyc
+waha_sessions*/
+instance/
+*.zip
+registered_routes.txt
+credentials.json
+credentialss.json
+token.json

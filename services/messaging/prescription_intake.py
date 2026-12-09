@@ -265,14 +265,15 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
         filename, image_path = _save_prescription_image(image_bytes, message.sender_id)
         ocr_result, ocr_usage = analyze_prescription_image(image_path)
 
-        # OCR already ran: charge the existing 2-unit image tariff once here.
+        # Bill each analyzed image once, based on its classification.
         # A later handover must not undo actual OCR consumption.
         usage = None
         try:
             usage = calc_total_usage({}, ocr_usage=ocr_usage) if ocr_usage else None
         except Exception:
             logger.exception("[PRESCRIPTION INTAKE] Usage calculation failed")
-        consume_subscription(message, usage=usage, count=2)
+        count = 2 if (ocr_result.is_prescription or ocr_result.is_offer_or_bundle) else 1
+        consume_subscription(message, usage=usage, count=count)
 
         if usage:
             try:

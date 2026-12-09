@@ -18,7 +18,7 @@
     </div>
   </div>
 
-  <form action="{{ url_for('edit_branch', branch_id=branch.id) }}" method="POST">
+  <form action="{{ url_for('laboratory.edit_branch', branch_id=branch.id) }}" method="POST">
     <div style="display:grid;grid-template-columns:1fr;gap:20px;">
 
       <!-- عنوان الفرع -->
@@ -95,7 +95,7 @@
         <i data-lucide="save" style="width:18px;height:18px;"></i>
         حفظ التعديلات
       </button>
-      <a href="{{ url_for('list_branches') }}" class="btn btn-ghost btn-lg">إلغاء وتراجع</a>
+      <a href="{{ url_for('laboratory.list_branches', lab_id=branch.laboratory_id) }}" class="btn btn-ghost btn-lg">إلغاء وتراجع</a>
     </div>
   </form>
 </div>

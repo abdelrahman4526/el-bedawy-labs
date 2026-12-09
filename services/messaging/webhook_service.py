@@ -91,6 +91,35 @@ def _message_service(platform_id, page_id, sender_id):
     return MessageService(platform_id=platform_id, page_id=page_id, sender_id=sender_id)
 
 
+def _resolve_whatsapp_client_phone(platform_id, page_id, sender_id, handler):
+    """Best-effort contact enrichment; never stop archiving or AI on lookup failure."""
+    if platform_id != WahaHandler.platform_id or not isinstance(handler, WahaHandler):
+        return
+
+    try:
+        client_service = _client_service(platform_id, page_id, sender_id)
+        client = client_service.get_client()
+        if client is None or client.phone_number:
+            return
+
+        phone_number = handler.resolve_phone_number(sender_id)
+        if not phone_number:
+            return
+
+        # Refresh after network I/O, in case another event already populated it.
+        # Only this contact lookup is in the current transaction: the message
+        # has already been archived and committed by MessageService.
+        db.session.rollback()
+        client = client_service.get_client(refresh=True)
+        if client is not None and not client.phone_number:
+            client_service.get_or_create_client(phone_number=phone_number)
+            logger.info("[WAHA PHONE] Customer phone saved")
+
+    except Exception:
+        db.session.rollback()
+        logger.exception("[WAHA PHONE] Failed to save customer phone")
+
+
 def _handover_active(platform_id, page_id, sender_id) -> bool:
     """Fresh read outside the request's MySQL REPEATABLE READ transaction.
 
@@ -110,7 +139,7 @@ def _handover_active(platform_id, page_id, sender_id) -> bool:
 
 def _normalize_type(value):
     kind = str(value or "text").lower()
-    return {"chat": "text", "ptt": "audio", "file": "document"}.get(kind, kind)[:20]
+    return {"chat": "text", "ptt": "audio", "voice": "audio", "file": "document"}.get(kind, kind)[:20]
 
 
 def _facebook_archive_data(raw: dict) -> dict:
@@ -125,7 +154,7 @@ def _facebook_archive_data(raw: dict) -> dict:
             payload = {}
         attachments.append({
             "type": _normalize_type(attachment.get("type")),
-            **{key: payload[key] for key in ("url", "attachment_id", "filename") if payload.get(key)},
+            "_media": payload,
         })
     kind = attachments[0]["type"] if len(attachments) == 1 else ("mixed" if attachments else "text")
     return {
@@ -146,7 +175,7 @@ def _waha_archive_data(raw: dict) -> dict:
             media = {}
         attachments.append({
             "type": kind if kind != "text" else "media",
-            **{key: media[key] for key in ("url", "mimetype", "filename") if media.get(key)},
+            "_media": media,
         })
         if kind == "text":
             mime = str(media.get("mimetype") or "")
@@ -161,29 +190,82 @@ def _waha_archive_data(raw: dict) -> dict:
     }
 
 
-def _save_incoming(message, platform_id, page_id, archive_data=None) -> bool:
-    """Persist first, before OCR, quota checks or debounce. Return False for a duplicate."""
-    service = _client_service(platform_id, page_id, message.sender_id)
-    service.get_or_create_client()
+def _archive_attachments(service, handler, items):
+    """Download original media and store private local attachment metadata."""
+    attachments = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        kind = _normalize_type(item.get("type") or "media")
+        media = dict(item.get("_media") or item)
+        try:
+            if handler is None:
+                raise RuntimeError("Platform handler unavailable")
+            content = handler.download_media(media, media_type=kind)
+            if not content:
+                raise ValueError("Media download returned no bytes")
+            mime = media.get("mimetype") or media.get("mime_type")
+            # Messenger audio attachments can omit the MIME type.
+            if not mime and kind == "audio":
+                if content[4:8] == b"ftyp":
+                    mime = "audio/mp4"
+                elif content.startswith(b"\x1a\x45\xdf\xa3"):
+                    mime = "audio/webm"
+            attachments.append(service.save_media_file(
+                content,
+                filename=media.get("filename") or media.get("file_name"),
+                mime_type=mime,
+            ))
+            logger.info("[MEDIA] Archived | type=%s", attachments[-1]["type"])
+        except Exception as exc:
+            logger.warning("[MEDIA] Archive failed | type=%s error=%s", kind, type(exc).__name__)
+            attachments.append({"type": kind, "storage_status": "unavailable"})
+    return attachments
+
+
+def _cleanup_new_attachments(service, attachments):
+    for item in attachments:
+        if item.get("media_id"):
+            service._delete_media_file(item)
+
+
+def _save_incoming(message, platform_id, page_id, archive_data=None, *, handler=None) -> bool:
+    """Archive original media before OCR, quota checks, handover or debounce."""
+    _client_service(platform_id, page_id, message.sender_id).get_or_create_client()
+    service = _message_service(platform_id, page_id, message.sender_id)
     data = dict(archive_data or {})
     external_id = data.get("message_id") or _message_id(getattr(message, "message_id", None))
+    if external_id and service.get_message_by_external_id(external_id) is not None:
+        return False
     if not external_id:
         logger.warning("[DISPATCH] No external ID; inbound deduplication unavailable")
     content = data.get("content")
     if content is None:
         content = getattr(message, "text", None)
-    _, created = _message_service(platform_id, page_id, message.sender_id).save_message(
-        sender_type="customer",
-        message_id=external_id,
-        content=content,
-        message_type=data.get("message_type") or _normalize_type(getattr(message, "msg_type", None)),
-        attachments=data.get("attachments") or [],
-    )
-    # A future SocketIO integration should emit only on creation, after the commit.
+    kind = data.get("message_type") or _normalize_type(getattr(message, "msg_type", None))
+    items = data.get("attachments") or []
+    if not items and getattr(message, "media", None):
+        items = [{"type": kind, "_media": message.media}]
+    attachments = _archive_attachments(service, handler, items)
+    try:
+        _, created = service.save_message(
+            sender_type="customer",
+            message_id=external_id,
+            content=content,
+            message_type=kind,
+            attachments=attachments,
+        )
+    except Exception:
+        _cleanup_new_attachments(service, attachments)
+        raise
+    if not created:
+        _cleanup_new_attachments(service, attachments)
+    else:
+        _resolve_whatsapp_client_phone(platform_id, page_id, message.sender_id, handler)
     return created
 
 
-def _record_outbound_echo(platform_id, page_id, sender_id, archive_data):
+def _record_outbound_echo(platform_id, page_id, sender_id, archive_data, *, handler=None):
     """An echo never triggers AI. An unknown sender is provisionally human.
 
     An AI send with the same external ID can reconcile an early echo below.
@@ -202,20 +284,32 @@ def _record_outbound_echo(platform_id, page_id, sender_id, archive_data):
         return
 
     _client_service(platform_id, page_id, sender_id).get_or_create_client()
-    _message_service(platform_id, page_id, sender_id).save_message(
-        sender_type="human",
-        content=archive_data.get("content"),
-        message_id=external_id,
-        message_type=archive_data.get("message_type") or "text",
-        attachments=archive_data.get("attachments") or [],
-        delivery_status="sent",
-    )
+    service = _message_service(platform_id, page_id, sender_id)
+    attachments = _archive_attachments(service, handler, archive_data.get("attachments") or [])
+    try:
+        _, created = service.save_message(
+            sender_type="human",
+            content=archive_data.get("content"),
+            message_id=external_id,
+            message_type=archive_data.get("message_type") or "text",
+            attachments=attachments,
+            delivery_status="sent",
+        )
+    except Exception:
+        _cleanup_new_attachments(service, attachments)
+        raise
+    if not created:
+        _cleanup_new_attachments(service, attachments)
+    else:
+        _resolve_whatsapp_client_phone(platform_id, page_id, sender_id, handler)
 
 
 def _record_ai_send(platform_id, page_id, sender_id, result, content=None,
                     message_type="text", attachments=None) -> bool:
+    service = _message_service(platform_id, page_id, sender_id)
     external_id = _sent_message_id(result)
     if not external_id:
+        _cleanup_new_attachments(service, attachments or [])
         logger.warning(
             "[OUTBOUND] Send outcome has no confirmed message ID | platform=%s page=%s sender=%s",
             platform_id, page_id, sender_id,
@@ -224,7 +318,7 @@ def _record_ai_send(platform_id, page_id, sender_id, result, content=None,
         return False
 
     try:
-        message, created = _message_service(platform_id, page_id, sender_id).save_message(
+        message, created = service.save_message(
             sender_type="ai",
             content=content,
             message_id=external_id,
@@ -236,9 +330,34 @@ def _record_ai_send(platform_id, page_id, sender_id, result, content=None,
         if not created:
             if message is None or message.sender_id != sender_id or message.direction != "outbound":
                 logger.error("[OUTBOUND] External ID conflicts with another conversation: %s", external_id)
+                _cleanup_new_attachments(service, attachments or [])
                 return False
-            if message.sender_type != "ai":
-                message.sender_type = "ai"
+
+            message.sender_type = "ai"
+            new_attachments = [
+                item for item in (attachments or []) if item.get("media_id")
+            ]
+            existing_attachments = message.attachments or []
+            if new_attachments:
+                # An early platform echo may have saved an unavailable placeholder.
+                has_saved_media = any(
+                    isinstance(item, dict) and item.get("media_id")
+                    for item in existing_attachments
+                )
+                if not has_saved_media:
+                    message.attachments = new_attachments
+                    message.message_type = message_type
+                    db.session.commit()
+                else:
+                    # Keep the already archived media; remove the unused new copy.
+                    db.session.commit()
+                    existing_ids = {item.get("media_id") for item in existing_attachments
+                                    if isinstance(item, dict)}
+                    _cleanup_new_attachments(service, [
+                        item for item in new_attachments
+                        if item.get("media_id") not in existing_ids
+                    ])
+            else:
                 db.session.commit()
         return True
     except Exception:
@@ -285,12 +404,30 @@ def _send_reply(handler, user_id: str, reply: Optional[str], booking_pdf,
         if _explicit_send_failure(result):
             logger.warning("[OUTBOUND] Ticket send rejected")
             return False
+        # The ticket already exists as bytes. Save a private local copy for
+        # Omnichannel instead of relying on the platform's outgoing media URL.
+        attachments = [{"type": "image", "storage_status": "unavailable"}]
+        media_saved = False
+        if _sent_message_id(result):
+            try:
+                service = _message_service(platform_id, page_id, user_id)
+                attachment = service.save_media_file(
+                    booking_pdf,
+                    filename="booking_ticket.png",
+                    mime_type="image/png",
+                )
+                attachments = [attachment]
+                media_saved = True
+                logger.info("[MEDIA] Booking ticket archived | sender=%s", user_id)
+            except Exception:
+                logger.exception("[MEDIA] Could not archive sent booking ticket")
+
         archived = _record_ai_send(
             platform_id, page_id, user_id, result,
             message_type="image",
-            attachments=[{"type": "image", "filename": "booking_ticket.png"}],
+            attachments=attachments,
         )
-        all_archived = all_archived and archived
+        all_archived = all_archived and archived and media_saved
 
         if _handover_active(platform_id, page_id, user_id):
             return False
@@ -333,7 +470,8 @@ def dispatch_incoming_message(
                 logger.warning("[DISPATCH] Message conversation mismatch")
                 return
 
-            if not _save_incoming(message, platform_id, page_id, archive_data):
+            handler = get_handler(platform_id, page)
+            if not _save_incoming(message, platform_id, page_id, archive_data, handler=handler):
                 logger.info("[DISPATCH] Duplicate inbound message | sender=%s", message.sender_id)
                 return
 
@@ -344,7 +482,6 @@ def dispatch_incoming_message(
             if not _has_ai_quota(page.laboratory_id, "DISPATCH"):
                 return
 
-            handler = get_handler(platform_id, page)
             for part in (message, *additional_messages):
                 if (part.sender_id != message.sender_id or part.page_id != page_id
                         or part.platform_id != platform_id):
@@ -426,7 +563,7 @@ def _process_facebook_entry(entry: dict, fb_platform_id: int, app):
             if echo_page == page_id_str and recipient_id:
                 _record_outbound_echo(
                     fb_platform_id, page_id_str, recipient_id,
-                    _facebook_archive_data(raw_message),
+                    _facebook_archive_data(raw_message), handler=handler,
                 )
             continue
 
@@ -561,7 +698,7 @@ def process_waha_payload(payload_data: dict, app):
                 if recipient_id and not recipient_id.endswith(("@g.us", "@broadcast", "@newsletter")):
                     _record_outbound_echo(
                         whatsapp_platform_id, page_id_str, recipient_id,
-                        _waha_archive_data(inner_payload),
+                        _waha_archive_data(inner_payload), handler=handler,
                     )
                 return
 

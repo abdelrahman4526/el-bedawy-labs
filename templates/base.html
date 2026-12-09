@@ -18,12 +18,18 @@
   <link rel="stylesheet"
         href="{{ url_for('static', filename='css/style.css') }}">
 
+  {% if request.blueprint == 'test' %}
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/test_service.css', v='2') }}">
+  {% endif %}
+
   {% block head %}{% endblock %}
 </head>
 
 <body>
 
-<!-- Mobile sidebar toggle -->
+<!-- Mobile Sidebar Toggle -->
+
 <button class="sidebar-toggle"
         id="sidebarToggle"
         aria-label="فتح القائمة">
@@ -49,29 +55,42 @@
            class="brand-logo-img">
 
       <div class="brand-text-container">
-        <div class="lab-name">معامل د. بديوي</div>
-        <div class="lab-sub">نظام الأتمتة الطبي الذكي</div>
+
+        <div class="lab-name">
+          معامل د. بديوي
+        </div>
+
+        <div class="lab-sub">
+          نظام الأتمتة الطبي الذكي
+        </div>
+
       </div>
 
     </div>
 
     <div class="sidebar-status">
+
       <span class="status-pulse"></span>
+
       النظام نشط
+
     </div>
 
   </div>
 
   <nav class="nav-section">
 
-    <p class="nav-section-label">الرئيسية</p>
+    <p class="nav-section-label">
+      الرئيسية
+    </p>
 
     <!-- Dashboard -->
 
-    <a href="{{ url_for('dashboard') }}"
-       class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+    <a href="{{ url_for('main.dashboard') }}"
+       class="nav-item {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
 
-      <i data-lucide="layout-dashboard" class="nav-icon"></i>
+      <i data-lucide="layout-dashboard"
+         class="nav-icon"></i>
 
       لوحة التحكم
 
@@ -82,7 +101,8 @@
     <a href="{{ url_for('omnichannel.index') }}"
        class="nav-item {% if request.blueprint == 'omnichannel' %}active{% endif %}">
 
-      <i data-lucide="messages-square" class="nav-icon"></i>
+      <i data-lucide="messages-square"
+         class="nav-icon"></i>
 
       المحادثات الموحدة
 
@@ -90,18 +110,19 @@
 
     <!-- Inquiries -->
 
-    <a href="{{ url_for('list_inquiries') }}"
-       class="nav-item {% if request.endpoint == 'list_inquiries' %}active{% endif %}">
+    <a href="{{ url_for('inquiries.list_inquiries') }}"
+       class="nav-item {% if request.blueprint == 'inquiries' %}active{% endif %}">
 
-      <i data-lucide="file-text" class="nav-icon"></i>
+      <i data-lucide="file-text"
+         class="nav-icon"></i>
 
       الروشتات
 
       {% if pending_inquiries_count and pending_inquiries_count > 0 %}
 
-      <span class="nav-badge">
-        {{ pending_inquiries_count }}
-      </span>
+        <span class="nav-badge">
+          {{ pending_inquiries_count }}
+        </span>
 
       {% endif %}
 
@@ -109,10 +130,11 @@
 
     <!-- Home Visits -->
 
-    <a href="{{ url_for('list_bookings') }}"
-       class="nav-item {% if request.endpoint == 'list_bookings' %}active{% endif %}">
+    <a href="{{ url_for('bookings.list_bookings') }}"
+       class="nav-item {% if request.blueprint == 'bookings' %}active{% endif %}">
 
-      <i data-lucide="calendar-check" class="nav-icon"></i>
+      <i data-lucide="calendar-check"
+         class="nav-icon"></i>
 
       الحجوزات المنزلية
 
@@ -120,10 +142,11 @@
 
     <!-- Complaints -->
 
-    <a href="{{ url_for('list_complaints') }}"
-       class="nav-item {% if request.endpoint == 'list_complaints' %}active{% endif %}">
+    <a href="{{ url_for('complaints.list_complaints') }}"
+       class="nav-item {% if request.blueprint == 'complaints' %}active{% endif %}">
 
-      <i data-lucide="message-square-warning" class="nav-icon"></i>
+      <i data-lucide="message-square-warning"
+         class="nav-icon"></i>
 
       الشكاوى
 
@@ -131,12 +154,15 @@
 
     <!-- Services -->
 
-    <p class="nav-section-label">الخدمات والباقات</p>
+    <p class="nav-section-label">
+      الخدمات
+    </p>
 
-    <a href="{{ url_for('list_labs') }}"
-       class="nav-item {% if request.endpoint in ['list_labs', 'create_lab', 'edit_lab'] %}active{% endif %}">
+    <a href="{{ url_for('test.test_service') }}"
+       class="nav-item {% if request.blueprint == 'test' %}active{% endif %}">
 
-      <i data-lucide="clipboard-list" class="nav-icon"></i>
+      <i data-lucide="clipboard-list"
+         class="nav-icon"></i>
 
       التحاليل الطبية
 
@@ -144,30 +170,54 @@
 
     <!-- Settings -->
 
-    <p class="nav-section-label">الإعدادات والمستخدمين</p>
+    <p class="nav-section-label">
+      الإعدادات والمستخدمين
+    </p>
 
-    <a href="{{ url_for('list_laboratories') }}"
-       class="nav-item {% if request.endpoint in ['list_laboratories', 'create_laboratory', 'edit_laboratory'] %}active{% endif %}">
+    <!-- Laboratories -->
 
-      <i data-lucide="building-2" class="nav-icon"></i>
+    <a href="{{ url_for('laboratory.list_laboratories') }}"
+       class="nav-item {% if request.blueprint == 'laboratory' %}active{% endif %}">
+
+      <i data-lucide="building-2"
+         class="nav-icon"></i>
 
       إدارة المعامل
 
     </a>
 
-    <a href="{{ url_for('list_platforms') }}"
-       class="nav-item {% if request.endpoint in ['list_platforms', 'create_platform', 'edit_platform'] %}active{% endif %}">
+    <!-- Platforms -->
 
-      <i data-lucide="share-2" class="nav-icon"></i>
+    <a href="{{ url_for('platforms.list_platforms') }}"
+       class="nav-item {% if request.blueprint == 'platforms' %}active{% endif %}">
+
+      <i data-lucide="share-2"
+         class="nav-icon"></i>
 
       منصات التواصل
 
     </a>
 
-    <a href="{{ url_for('users') }}"
-       class="nav-item {% if request.endpoint in ['users', 'create_user', 'edit_user'] %}active{% endif %}">
+    <a href="{{ url_for('pages.list_pages') }}" class="nav-item {% if request.blueprint == 'pages' %}active{% endif %}"><i data-lucide="link" class="nav-icon"></i> الصفحات المرتبطة</a>
+    <!-- Gmail Settings -->
 
-      <i data-lucide="users" class="nav-icon"></i>
+    <a href="{{ url_for('gmail_auth.settings_page') }}"
+       class="nav-item {% if request.blueprint == 'gmail_auth' %}active{% endif %}"
+       {% if request.blueprint == 'gmail_auth' %}aria-current="page"{% endif %}>
+
+      <i data-lucide="mail" class="nav-icon"></i>
+
+      إعدادات البريد الإلكتروني
+
+    </a>
+
+    <!-- Users -->
+
+    <a href="{{ url_for('users.list_users') }}"
+       class="nav-item {% if request.blueprint == 'users' %}active{% endif %}">
+
+      <i data-lucide="users"
+         class="nav-icon"></i>
 
       المستخدمون
 
@@ -182,13 +232,21 @@
     <div class="sidebar-user">
 
       <div class="avatar">
-        {{ current_user.username[0]|upper if current_user.username else 'A' }}
+
+        {{ current_user.username[0]|upper
+           if current_user.is_authenticated and current_user.username
+           else 'A' }}
+
       </div>
 
       <div class="user-info">
 
         <div class="user-name">
-          {{ current_user.username if current_user.username else 'Admin' }}
+
+          {{ current_user.username
+             if current_user.is_authenticated and current_user.username
+             else 'Admin' }}
+
         </div>
 
         <div class="user-role">
@@ -197,7 +255,7 @@
 
       </div>
 
-      <a href="{{ url_for('logout') }}"
+      <a href="{{ url_for('main.logout') }}"
          class="logout-btn"
          title="تسجيل الخروج">
 
@@ -227,7 +285,8 @@
 
           <div class="flash-content">
 
-            <i data-lucide="info" class="flash-icon"></i>
+            <i data-lucide="info"
+               class="flash-icon"></i>
 
             <span>{{ message }}</span>
 
@@ -235,7 +294,9 @@
 
           <button class="flash-close"
                   onclick="this.parentElement.remove()">
+
             &#10005;
+
           </button>
 
         </div>
@@ -267,20 +328,27 @@
     </h3>
 
     <p class="modal-body">
+
       هل أنت متأكد من حذف هذا العنصر؟<br>
+
       لا يمكن التراجع عن هذا الإجراء بعد إتمامه.
+
     </p>
 
     <div class="modal-actions">
 
       <button onclick="closeDeleteModal()"
               class="btn btn-ghost">
+
         إلغاء
+
       </button>
 
       <button id="confirmDeleteBtn"
               class="btn btn-danger">
+
         تأكيد الحذف
+
       </button>
 
     </div>
@@ -302,11 +370,15 @@
     <div class="topbar-left">
 
       <h1 class="topbar-title">
+
         {% block topbar_title %}{% endblock %}
+
       </h1>
 
       <p class="topbar-sub">
+
         {% block topbar_sub %}{% endblock %}
+
       </p>
 
     </div>
@@ -332,7 +404,9 @@
   <footer class="site-footer">
 
     <span>
+
       مجموعة معامل الدكتور بديوي &copy; {{ 2026 }}
+
     </span>
 
     <span class="footer-divider">•</span>
@@ -344,7 +418,9 @@
       <a href="https://revyai.tech"
          target="_blank"
          rel="noopener">
+
         RevyAI
+
       </a>
 
       (
@@ -353,7 +429,9 @@
          target="_blank"
          rel="noopener"
          style="color:#25d366;font-weight:700;">
+
         01554019172
+
       </a>
 
       )
@@ -370,7 +448,7 @@
 
 <script>
 
-  // Initialize Lucide icons
+  // Initialize Lucide Icons
 
   document.addEventListener('DOMContentLoaded', () => {
 
@@ -380,7 +458,7 @@
 
   });
 
-  // Sidebar mobile toggle
+  // Sidebar Mobile Toggle
 
   const sidebar = document.getElementById('sidebar');
 
@@ -405,14 +483,18 @@
   }
 
   if (sidebarToggle) {
+
     sidebarToggle.addEventListener('click', openSidebar);
+
   }
 
   if (sidebarOverlay) {
+
     sidebarOverlay.addEventListener('click', closeSidebar);
+
   }
 
-  // Delete modal
+  // Delete Modal
 
   let _pendingForm = null;
 
@@ -441,7 +523,9 @@
     const modal = document.getElementById('deleteModal');
 
     if (modal) {
+
       modal.classList.remove('open');
+
     }
 
   }
@@ -453,7 +537,9 @@
     confirmBtn.addEventListener('click', function () {
 
       if (_pendingForm) {
+
         _pendingForm.submit();
+
       }
 
     });
@@ -467,14 +553,16 @@
     deleteModal.addEventListener('click', function (e) {
 
       if (e.target === this) {
+
         closeDeleteModal();
+
       }
 
     });
 
   }
 
-  // Auto-dismiss flash messages
+  // Auto-dismiss Flash Messages
 
   setTimeout(() => {
 

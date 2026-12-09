@@ -2,6 +2,7 @@ import logging
 
 from schemas.prepare_result import PrepareResult
 from services.messaging.prescription_intake import extract_prescription_payload
+from services.shared.subscription_consumer import consume_subscription
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ class BaseHandler:
         )
 
         if message.type == "text":
+            consume_subscription(message, count=1)
             return PrepareResult("agent_text", message.text, None)
 
         if message.type == "image":

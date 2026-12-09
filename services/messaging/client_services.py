@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timezone
 from sqlalchemy.exc import IntegrityError
 
-from models.models import db, Client
+from models.models import db, Client, Message
 from utils.trace_logger import trace_logger
 
 
@@ -319,48 +319,72 @@ class ClientService:
 
     def get_chat_history(
         self,
-        limit=6,
+        limit=8,
         platform_id=None,
         page_id=None,
         sender_id=None
     ):
-        """Return the latest exchanges in chronological order."""
-
+        """Return recent archived messages in the existing AI history format."""
         if limit <= 0:
             return []
 
         client = self.get_client(
-            platform_id,
-            page_id,
-            sender_id,
-            refresh=True
+            platform_id, page_id, sender_id, refresh=True
         )
-
         if not client:
             return []
 
-        history = list(client.chat_history or [])
-
-        history = sorted(
-            history,
-            key=lambda item: item.get("timestamp", "")
+        # Read the same conversation that the Omnichannel displays.
+        messages = (
+            Message.query.filter_by(
+                platform_id=client.platform_id,
+                page_id=client.page_id,
+                sender_id=client.sender_id,
+            )
+            .filter(Message.sender_type.in_(("customer", "human", "ai")))
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(limit)
+            .all()
         )
 
-        recent_history = history[-limit:]
+        history = []
+        for message in reversed(messages):
+            text = (message.content or "").strip()
+            if not text:
+                kind = message.message_type or "text"
+                if kind == "text":
+                    continue
+                text = f"[{kind} attachment; content not available as text]"
+
+            timestamp = message.created_at
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=timezone.utc)
+
+            is_customer = message.sender_type == "customer"
+            history.append({
+                "user": text if is_customer else "",
+                "bot": "" if is_customer else text,
+                "sender_type": "human" if message.sender_type == "human" else "ai",
+                "timestamp": timestamp.astimezone(timezone.utc).isoformat(),
+            })
+
+        # Older clients may have memory created before message archiving.
+        if not messages:
+            history = sorted(
+                client.chat_history or [],
+                key=lambda item: item.get("timestamp", ""),
+            )[-limit:]
 
         trace_logger.log_db_operation(
             "get_chat_history",
-            "clients",
+            "messages" if messages else "clients",
             success=True,
             extra={
-                "sender_id": trace_logger.sanitize_phone(
-                    client.sender_id or ""
-                ),
-                "returned_exchanges": len(recent_history)
-            }
+                "sender_id": trace_logger.sanitize_phone(client.sender_id or ""),
+                "returned_exchanges": len(history),
+            },
         )
-
-        return recent_history
+        return history
 
     # ==================================================
     # HUMAN HANDOVER

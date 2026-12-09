@@ -10,7 +10,7 @@
     <span class="card-title">بيانات الحجز</span>
   </div>
 
-  <form action="{{ url_for('create_booking') }}" method="POST" style="padding:1.5rem;">
+  <form action="{{ url_for('bookings.create_booking') }}" method="POST" style="padding:1.5rem;">
     <div class="form-grid">
 
       <div class="form-group full-width">
@@ -63,7 +63,7 @@
         <label>العنوان</label>
         <input
           type="text"
-          name="address"
+          name="address" required maxlength="255"
           class="form-control"
           placeholder="العنوان بالتفصيل (الحي - الشارع - علامة مميزة)"
           value="{{ request.form.get('address', '') }}"
@@ -90,7 +90,7 @@
 
     <div class="form-actions">
       <button type="submit" class="btn btn-primary btn-submit">حفظ الحجز</button>
-      <a href="{{ url_for('list_bookings') }}" class="btn btn-ghost">رجوع</a>
+      <a href="{{ url_for('bookings.list_bookings') }}" class="btn btn-ghost">رجوع</a>
     </div>
   </form>
 </div>

@@ -3,7 +3,7 @@
 {% block topbar_title %}المنصات{% endblock %}
 {% block topbar_sub %}منصات التواصل الاجتماعي المتاحة للربط{% endblock %}
 {% block topbar_actions %}
-  <a href="{{ url_for('create_platform') }}" class="btn btn-primary">+ إضافة منصة</a>
+  <a href="{{ url_for('platforms.create_platform') }}" class="btn btn-primary">+ إضافة منصة</a>
 {% endblock %}
 
 {% block content %}
@@ -24,7 +24,7 @@
           <td>{{ platform.name }}</td>
           <td>{{ platform.pages|length }}</td>
           <td class="actions-cell">
-            <a href="{{ url_for('edit_platform', platform_id=platform.id) }}" class="btn btn-ghost btn-sm">تعديل</a>
+            <a href="{{ url_for('platforms.edit_platform', platform_id=platform.id) }}" class="btn btn-ghost btn-sm">تعديل</a>
           </td>
         </tr>
         {% else %}

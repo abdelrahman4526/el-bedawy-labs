@@ -16,10 +16,12 @@ logger = logging.getLogger(__name__)
 omnichannel_bp = Blueprint('omnichannel', __name__, url_prefix='/omnichannel')
 
 
-def _scope():
+def _scope(allow_empty=False):
     # Same single-tenant policy as LaboratoryService.get_current_laboratory_id().
     lab = Lab.query.order_by(Lab.id.asc()).first()
     if lab is None:
+        if allow_empty:
+            return None
         abort(404)
     return lab.id
 
@@ -111,7 +113,9 @@ def index():
 
 @omnichannel_bp.get('/api/conversations')
 def conversations():
-    lab_id = _scope()
+    lab_id = _scope(allow_empty=True)
+    if lab_id is None:
+        return jsonify(items=[], page=1, has_next=False, total=0, platforms=[], setup_required=True)
     query = _clients(lab_id).join(Platform, Platform.id == Client.platform_id)
     search = request.args.get('q', '').strip()[:100]
     if search:
@@ -128,15 +132,17 @@ def conversations():
     elif mode == 'ai':
         query = query.filter(Client.handover.is_(False))
     page = max(1, request.args.get('page', 1, type=int))
-    pagination = query.add_columns(Platform.name).order_by(
+    query = query.add_columns(Platform.name).order_by(
         Client.last_message_at.desc(), Client.platform_id.asc(),
         Client.page_id.asc(), Client.sender_id.asc()
-    ).paginate(page=page, per_page=40, error_out=False)
+    )
+    total = query.count()
+    rows = query.offset((page - 1) * 40).limit(40).all()
     platforms = db.session.query(Platform.id, Platform.name).join(
         Page, Page.platform_id == Platform.id
     ).filter(Page.laboratory_id == lab_id).distinct().order_by(Platform.name).all()
-    return jsonify(items=[_serialize_client(client, name) for client, name in pagination.items],
-                   page=page, has_next=pagination.has_next, total=pagination.total,
+    return jsonify(items=[_serialize_client(client, name) for client, name in rows],
+                   page=page, has_next=page * 40 < total, total=total,
                    platforms=[dict(id=p.id, name=p.name) for p in platforms])
 
 
