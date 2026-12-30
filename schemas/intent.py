@@ -18,27 +18,46 @@ class RefinedQuery(BaseModel):
     query: str = Field(
         ...,
         min_length=1,
-        description="Exact standardized name of ONE distinct lab test or panel. Do not include a semantic description or explanation."
+        description=(
+            "The standardized English name of ONE distinct laboratory "
+            "test or panel that best matches the user's intended request. "
+            "Preserve medical specificity and distinguish individual tests "
+            "from comprehensive panels. Do not include explanations."
+        )
     )
 
     aliases: List[str] = Field(
         ...,
         min_length=1,
-        description="Alternative names, abbreviations, Arabic and Franco-Arab terms for the exact same test."
+        description=(
+            "Alternative names, medical abbreviations, common Arabic, "
+            "Egyptian Arabic, and Franco-Arab terms referring to the same "
+            "test. Include relevant terminology from the user's request. "
+            "Exclude aliases belonging to related but different tests."
+        )
     )
 
     keywords: List[str] = Field(
         ...,
         min_length=2,
-        description="2-5 distinctive English search terms for the test."
+        description=(
+            "2-5 distinctive medical search terms that identify the exact "
+            "test, including relevant English and Arabic terminology. "
+            "Prioritize specific terms over broad medical categories "
+            "that could match unrelated tests or panels."
+        )
     )
 
     description: str = Field(
         ...,
         min_length=1,
-        description="Short medically accurate English description of the test purpose."
+        description=(
+            "A short, medically accurate English description explaining "
+            "what the test measures or estimates and its primary clinical "
+            "purpose. Include distinguishing characteristics that separate "
+            "it from similar tests. Avoid unrelated medical information."
+        )
     )
-
 
 class IntentResponse(BaseModel):
 

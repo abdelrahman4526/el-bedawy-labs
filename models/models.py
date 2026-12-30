@@ -123,7 +123,7 @@ class Client(db.Model):
     platform_id = db.Column(db.Integer, nullable=False)
     page_id = db.Column(db.String(100), nullable=False)
     sender_id = db.Column(db.String(100), nullable=False)
-
+    name = db.Column(db.String(120), nullable=True)
     phone_number = db.Column(db.String(20), nullable=True)
 
     # AI Memory
@@ -244,6 +244,7 @@ class Homevisit(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     reference_id = db.Column(db.String(20), unique=True, nullable=True, index=True)
     name = db.Column(db.String(120), nullable=False)
+    age = db.Column(db.String(50), nullable=True)
     details = db.Column(db.Text)
     date = db.Column(db.String(100))
     phone_number = db.Column(db.String(50))
@@ -252,6 +253,7 @@ class Homevisit(db.Model):
     time = db.Column(db.String(20), nullable=True)
     comes_from = db.Column(db.String(100))
     address = db.Column(db.String(255), nullable=False)
+    location_url = db.Column(db.Text, nullable=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branches.id'), nullable=True, index=True)
     branch = db.relationship('Branch', backref='homevisits')
 

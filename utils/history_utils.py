@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 def get_chat_history(
     state,
     client_service,
-    limit: int = 6,
+    limit: int = 8,
 ) -> tuple[list[dict[str, Any]], str]:
     """Get chat history from state or client service and format it."""
 

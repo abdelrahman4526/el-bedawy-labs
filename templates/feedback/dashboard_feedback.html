@@ -1,2 +1,398 @@
-{% extends 'base.html' %}{% block topbar_title %}تقييمات العملاء{% endblock %}{% block content %}
-<div class="card" style="padding:24px"><form method="GET"><input name="reference_id" class="form-control" placeholder="رقم المرجع" value="{{ request.args.get('reference_id','') }}"><input name="min_rating" type="number" min="1" max="5" class="form-control" placeholder="أقل تقييم" value="{{ request.args.get('min_rating','') }}"><button class="btn btn-primary">بحث</button></form><div class="table-wrapper"><table class="table"><thead><tr><th>المرجع</th><th>الاسم</th><th>التقييم</th><th>سهولة الاستخدام</th><th>الملاحظات</th></tr></thead><tbody>{% for f in feedbacks %}<tr><td>{{ f.reference_id }}</td><td>{{ f.name }}</td><td>{{ f.overall_rating }}/5</td><td>{{ f.ease_of_use }}/5</td><td>{{ f.feedback_text or '—' }}</td></tr>{% else %}<tr><td colspan="5">لا توجد تقييمات</td></tr>{% endfor %}</tbody></table></div>{% if pagination and pagination.has_prev %}<a href="{{ url_for('feedbacks.list_feedbacks_page', page=pagination.prev_num, reference_id=request.args.get('reference_id'), min_rating=request.args.get('min_rating')) }}">السابق</a>{% endif %} {% if pagination and pagination.has_next %}<a href="{{ url_for('feedbacks.list_feedbacks_page', page=pagination.next_num, reference_id=request.args.get('reference_id'), min_rating=request.args.get('min_rating')) }}">التالي</a>{% endif %}</div>{% endblock %}
+{% extends "base.html" %}
+
+{% block title %}تقييمات العملاء — معامل الدكتور بديوي{% endblock %}
+
+{% block topbar_title %}تقييمات وآراء العملاء{% endblock %}
+
+{% block topbar_sub %}
+متابعة مستوى رضا المرضى وجودة الخدمات المخبرية
+{% endblock %}
+
+{% block head %}
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/feedback.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<div class="fb-dashboard">
+
+    <!-- Statistics -->
+
+    <div class="fb-stats-grid">
+
+        <div class="fb-stat-card">
+            <div class="fb-stat-icon fb-icon-gold">
+                <i data-lucide="star"></i>
+            </div>
+
+            <div>
+                <div class="fb-stat-label">
+                    متوسط التقييم العام
+                </div>
+
+                <div class="fb-stat-value">
+                    {{ '%.1f'|format(stats.avg_overall) }}
+                    <small>/ 5</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="fb-stat-card">
+            <div class="fb-stat-icon fb-icon-navy">
+                <i data-lucide="message-square"></i>
+            </div>
+
+            <div>
+                <div class="fb-stat-label">
+                    إجمالي التقييمات
+                </div>
+
+                <div class="fb-stat-value">
+                    {{ stats.total }}
+                </div>
+            </div>
+        </div>
+
+        <div class="fb-stat-card">
+            <div class="fb-stat-icon fb-icon-green">
+                <i data-lucide="gauge"></i>
+            </div>
+
+            <div>
+                <div class="fb-stat-label">
+                    متوسط سهولة الخدمة
+                </div>
+
+                <div class="fb-stat-value">
+                    {{ '%.1f'|format(stats.avg_ease) }}
+                    <small>/ 5</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="fb-stat-card">
+            <div class="fb-stat-icon fb-icon-red">
+                <i data-lucide="message-square-warning"></i>
+            </div>
+
+            <div>
+                <div class="fb-stat-label">
+                    التقييمات المنخفضة
+                </div>
+
+                <div class="fb-stat-value">
+                    {{ stats.low_ratings }}
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Feedback Table -->
+
+    <section class="fb-panel">
+
+        <div class="fb-panel-header">
+
+            <div class="fb-panel-heading">
+
+                <div class="fb-panel-icon">
+                    <i data-lucide="messages-square"></i>
+                </div>
+
+                <div>
+                    <h2>آراء وتقييمات العملاء</h2>
+
+                    <p>
+                        متابعة التقييمات والملاحظات المستلمة
+                    </p>
+                </div>
+
+            </div>
+
+            <span class="fb-count">
+                {{ stats.total }} تقييم
+            </span>
+
+        </div>
+
+        <!-- Filters -->
+
+        <form method="GET"
+              action="{{ url_for('feedbacks.list_feedbacks_page') }}"
+              class="fb-filters">
+
+            <div class="fb-search">
+                <i data-lucide="search"></i>
+
+                <input
+                    type="search"
+                    name="reference_id"
+                    placeholder="البحث بالرقم المرجعي..."
+                    value="{{ request.args.get('reference_id', '') }}"
+                    aria-label="البحث بالرقم المرجعي"
+                >
+            </div>
+
+            <select name="min_rating"
+                    class="fb-select"
+                    aria-label="الحد الأدنى للتقييم">
+
+                <option value="">كل التقييمات</option>
+
+                {% for rating in range(1, 6) %}
+
+                <option value="{{ rating }}"
+                    {% if request.args.get('min_rating', '') == rating|string %}
+                    selected
+                    {% endif %}>
+
+                    {{ rating }} نجوم فأكثر
+
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+            <button type="submit" class="fb-btn fb-btn-primary">
+                <i data-lucide="filter"></i>
+                تصفية
+            </button>
+
+            <a href="{{ url_for('feedbacks.list_feedbacks_page') }}"
+               class="fb-btn fb-btn-secondary">
+
+                <i data-lucide="rotate-ccw"></i>
+                إعادة ضبط
+
+            </a>
+
+        </form>
+
+        <!-- Table -->
+
+        <div class="fb-table-wrapper">
+
+            <table class="fb-table">
+
+                <thead>
+                    <tr>
+                        <th>الرقم المرجعي</th>
+                        <th>اسم العميل</th>
+                        <th>رقم الهاتف</th>
+                        <th class="fb-center">التقييم العام</th>
+                        <th class="fb-center">سهولة الخدمة</th>
+                        <th>الملاحظات والتعليق</th>
+                        <th>التاريخ</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for fb in feedbacks %}
+
+                    <tr>
+
+                        <td>
+                            <span class="fb-reference" dir="ltr">
+                                {{ fb.reference_id or '—' }}
+                            </span>
+                        </td>
+
+                        <td>
+
+                            <div class="fb-customer">
+
+                                <div class="fb-avatar">
+                                    {{ (fb.name[0] if fb.name else '؟')|upper }}
+                                </div>
+
+                                <span>
+                                    {{ fb.name or '—' }}
+                                </span>
+
+                            </div>
+
+                        </td>
+
+                        <td>
+
+                            <span class="fb-phone" dir="ltr">
+
+                                <i data-lucide="phone"></i>
+
+                                {{ fb.phone_number or '—' }}
+
+                            </span>
+
+                        </td>
+
+                        <td class="fb-center">
+
+                            <div class="fb-rating-stars"
+                                 dir="ltr"
+                                 aria-label="{{ fb.overall_rating }} من 5">
+
+                                {% for star in range(1, 6) %}
+
+                                <i data-lucide="star"
+                                   class="{% if star <= (fb.overall_rating or 0) %}fb-star-active{% else %}fb-star-inactive{% endif %}">
+                                </i>
+
+                                {% endfor %}
+
+                            </div>
+
+                            <span class="fb-rating-number">
+                                {{ fb.overall_rating or 0 }} / 5
+                            </span>
+
+                        </td>
+
+                        <td class="fb-center">
+
+                            <span class="fb-rating-chip
+                                {% if (fb.ease_of_use or 0) >= 4 %}
+                                    fb-rating-good
+                                {% elif fb.ease_of_use == 3 %}
+                                    fb-rating-medium
+                                {% else %}
+                                    fb-rating-low
+                                {% endif %}">
+
+                                {{ fb.ease_of_use or 0 }} / 5
+
+                            </span>
+
+                        </td>
+
+                        <td>
+                            <div class="fb-note">
+                                {{ fb.feedback_text or '—' }}
+                            </div>
+                        </td>
+
+                        <td>
+
+                            <span class="fb-date">
+                                <i data-lucide="calendar-days"></i>
+
+                                {{ fb.created_at.strftime('%d/%m/%Y - %I:%M %p') if fb.created_at else '—' }}
+                            </span>
+
+                        </td>
+
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+
+                        <td colspan="7">
+
+                            <div class="fb-empty">
+
+                                <div class="fb-empty-icon">
+                                    <i data-lucide="message-square"></i>
+                                </div>
+
+                                <h3>لا توجد تقييمات</h3>
+
+                                <p>
+                                    لا توجد تقييمات مطابقة لنتائج البحث الحالية.
+                                </p>
+
+                            </div>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- Pagination -->
+
+        {% if pagination.pages > 1 %}
+
+        <div class="fb-pagination">
+
+            <span class="fb-pagination-info">
+
+                صفحة {{ pagination.page }}
+                من {{ pagination.pages }}
+
+            </span>
+
+            <div class="fb-pagination-actions">
+
+                {% if pagination.has_prev %}
+
+                <a class="fb-page-btn"
+                   aria-label="الصفحة السابقة"
+                   href="{{ url_for('feedbacks.list_feedbacks_page',
+                                    page=pagination.prev_num,
+                                    reference_id=request.args.get('reference_id', ''),
+                                    min_rating=request.args.get('min_rating', '')) }}">
+
+                    <i data-lucide="chevron-right"></i>
+
+                </a>
+
+                {% endif %}
+
+                {% for page_num in pagination.iter_pages() %}
+
+                    {% if page_num %}
+
+                    <a class="fb-page-btn {% if page_num == pagination.page %}active{% endif %}"
+                       href="{{ url_for('feedbacks.list_feedbacks_page',
+                                        page=page_num,
+                                        reference_id=request.args.get('reference_id', ''),
+                                        min_rating=request.args.get('min_rating', '')) }}">
+
+                        {{ page_num }}
+
+                    </a>
+
+                    {% else %}
+
+                    <span class="fb-page-dots">...</span>
+
+                    {% endif %}
+
+                {% endfor %}
+
+                {% if pagination.has_next %}
+
+                <a class="fb-page-btn"
+                   aria-label="الصفحة التالية"
+                   href="{{ url_for('feedbacks.list_feedbacks_page',
+                                    page=pagination.next_num,
+                                    reference_id=request.args.get('reference_id', ''),
+                                    min_rating=request.args.get('min_rating', '')) }}">
+
+                    <i data-lucide="chevron-left"></i>
+
+                </a>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+        {% endif %}
+
+    </section>
+
+</div>
+
+{% endblock %}

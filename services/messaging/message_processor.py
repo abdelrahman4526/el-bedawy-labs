@@ -10,6 +10,8 @@ from notification_center import (
 from schemas.incoming_message import IncomingMessage
 from services.messaging.client_services import ClientService
 from services.domain.page_service import PageService
+from services.shared.subscription_service import SubscriptionService
+from services.shared.subscription_consumer import consume_subscription
 from utils.history_utils import format_chat_history
 from utils.request_profiler import RequestProfiler
 from utils.usage_calculator import (
@@ -32,6 +34,8 @@ def run_agent(
     laboratory_id: int | None = None,
     *,
     include_handover: bool = False,
+    image_count: int = 0,
+    forced_intent: str | None = None,
 ) -> (
     tuple[str | None, bytes | None, str | None]
     | tuple[str | None, bytes | None, str | None, bool]
@@ -178,6 +182,11 @@ def run_agent(
 
     try:
 
+        if forced_intent is not None:
+            if forced_intent != "labresults":
+                raise ValueError("Unsupported forced intent")
+            state["forced_intent"] = forced_intent
+            state["intent"] = forced_intent
         result = get_agent_graph().invoke(state)
 
         response_obj = AgentResponse.from_result(
@@ -232,6 +241,21 @@ def run_agent(
         result,
         ocr_usage,
     )
+
+    # OCR and text units were billed during preparation. Only a multi-image
+    # agent batch incurs one additional unit. Model cost is independent.
+    try:
+        if image_count > 1:
+            if not consume_subscription(message, count=1):
+                logger.error("[BILLING] Multi-image surcharge failed")
+        llm_usage = calc_total_usage(result, ocr_usage=None)
+        cost = llm_usage.get("total_cost_usd", 0.0)
+        if cost:
+            subscription = SubscriptionService.get_subscription_by_laboratory_id(laboratory_id)
+            if not SubscriptionService.record_cost(subscription, cost):
+                logger.error("[BILLING] LLM cost recording failed")
+    except Exception:
+        logger.exception("[BILLING] Agent billing failed")
 
     # ==================================================
     # SAVE AI MEMORY

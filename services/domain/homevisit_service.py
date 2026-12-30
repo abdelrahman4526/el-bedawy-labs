@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 from io import BytesIO
 from typing import Optional
+from urllib.parse import urlsplit
 
 import openpyxl
 
@@ -18,6 +19,38 @@ from utils.excel_utils import format_excel_sheet
 logger = logging.getLogger(__name__)
 
 _UNSET = object()
+
+
+def normalize_age(value):
+    """Accept the supplied age as text, including days, months and years."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("سن المريض لازم يكون نصًا مع الوحدة")
+    value = value.strip()
+    if not value:
+        return None
+    if value.casefold() in {"unknown", "not provided", "none", "null", "n/a", "غير معروف", "غير محدد", "لم يحدد", "مش عارف", "—", "-"}:
+        return None
+    if len(value) > 50 or any(ord(c) < 32 for c in value):
+        raise ValueError("سن المريض غير صحيح")
+    return value
+
+
+def normalize_location_url(value):
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    try:
+        parsed = urlsplit(value)
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                or parsed.username or parsed.password
+                or any(c.isspace() or ord(c) < 32 for c in value)
+                or len(value) > 4096):
+            raise ValueError
+    except ValueError:
+        raise ValueError("رابط الموقع غير صحيح")
+    return value
 
 
 @dataclass
@@ -248,12 +281,18 @@ class HomevisitService:
         time=None,
         address=None,
         branch_id=None,
-        generate_image=False
+        generate_image=False,
+        location_url=None,
+        age=None
     ):
 
         name = (name or "").strip()
         phone = (phone or "").strip()
         address = (address or "").strip()
+        location_url = normalize_location_url(location_url)
+        age = normalize_age(age)
+        if not age:
+            raise ValueError("برجاء إدخال سن المريض")
 
         if not name or len(name) > 120:
             raise ValueError("اسم المريض غير صحيح")
@@ -287,6 +326,7 @@ class HomevisitService:
 
                 homevisit = Homevisit(
                     name=name,
+                    age=age,
                     phone_number=phone,
                     date=date,
                     details=details,
@@ -296,6 +336,7 @@ class HomevisitService:
                     booking_time=datetime.now(timezone.utc),
                     time=time,
                     address=address,
+                    location_url=location_url,
                     branch_id=branch_id
                 )
 
@@ -313,7 +354,8 @@ class HomevisitService:
                         details=details,
                         reference_id=reference_id,
                         time=time,
-                        address=address
+                        address=address,
+                        age=age
                     )
 
                 db.session.commit()
@@ -371,7 +413,9 @@ class HomevisitService:
         comes_from: str,
         time: str,
         address: str,
-        branch_id=None
+        branch_id=None,
+        location_url=None,
+        age=None
     ) -> HomevisitSaveResult:
 
         homevisit, image_bytes = self._persist_homevisit(
@@ -383,7 +427,9 @@ class HomevisitService:
             time=time,
             address=address,
             branch_id=branch_id,
-            generate_image=True
+            generate_image=True,
+            location_url=location_url,
+            age=age
         )
 
         return HomevisitSaveResult(
@@ -405,7 +451,9 @@ class HomevisitService:
         comes_from=None,
         address=None,
         time=None,
-        branch_id=None
+        branch_id=None,
+        location_url=None,
+        age=None
     ):
 
         try:
@@ -418,6 +466,8 @@ class HomevisitService:
                 comes_from=comes_from,
                 address=address,
                 time=time,
+                location_url=location_url,
+                age=age,
                 branch_id=branch_id
             )
 
@@ -458,7 +508,9 @@ class HomevisitService:
         details=None,
         address=None,
         time=None,
-        branch_id=_UNSET
+        branch_id=_UNSET,
+        location_url=_UNSET,
+        age=_UNSET
     ):
 
         try:
@@ -501,6 +553,15 @@ class HomevisitService:
 
                     updates[field] = value
 
+            if age is not _UNSET:
+                normalized_age = normalize_age(age)
+                if not normalized_age:
+                    raise ValueError("برجاء إدخال سن المريض")
+                homevisit.age = normalized_age
+
+            if location_url is not _UNSET:
+                homevisit.location_url = normalize_location_url(location_url)
+
             # Update provided fields
             for field, value in updates.items():
 
@@ -526,6 +587,10 @@ class HomevisitService:
                 homevisit,
                 "تم تحديث الحجز بنجاح"
             )
+
+        except ValueError as e:
+            db.session.rollback()
+            return HomevisitResult(False, None, str(e))
 
         except Exception:
 
@@ -742,8 +807,10 @@ class HomevisitService:
         headers = [
             "الرقم المرجعي",
             "الاسم",
+            "السن",
             "رقم الهاتف",
             "العنوان",
+            "رابط الموقع",
             "التفاصيل",
             "تاريخ الزيارة",
             "الوقت",
@@ -760,8 +827,10 @@ class HomevisitService:
             rows.append([
                 homevisit.reference_id or f"#{homevisit.id}",
                 homevisit.name,
+                homevisit.age or "",
                 homevisit.phone_number,
                 homevisit.address,
+                homevisit.location_url or "",
                 homevisit.details,
                 homevisit.date,
                 homevisit.time,
@@ -786,7 +855,7 @@ class HomevisitService:
             title="الحجوزات المنزلية",
             headers=headers,
             rows=rows,
-            status_col_idx=11
+            status_col_idx=13
         )
 
         output = BytesIO()

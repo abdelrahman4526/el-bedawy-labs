@@ -6,9 +6,9 @@ from datetime import timezone
 from flask import (Blueprint, abort, current_app, jsonify, render_template,
                    request, send_file, session, url_for)
 from flask_login import login_required
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, or_, case, func
 
-from models.models import Client, Lab, Message, Page, Platform, db
+from models.models import Branch, Client, Lab, Message, Page, Platform, db
 from services.messaging.client_services import ClientService
 from services.messaging.message_services import MessageService, PartialDispatchError
 
@@ -61,10 +61,11 @@ def _iso(value):
     return value.astimezone(timezone.utc).isoformat()
 
 
-def _serialize_client(client, platform_name=None):
+def _serialize_client(client, platform_name=None, branch_id=None, branch_address=None):
     return dict(platform_id=client.platform_id, page_id=client.page_id,
-                sender_id=client.sender_id, phone_number=client.phone_number,
+                sender_id=client.sender_id, phone_number=client.phone_number, name=client.name,
                 platform_name=platform_name or str(client.platform_id),
+                branch_id=branch_id, branch_name=branch_address,
                 handover=bool(client.handover), unread_count=client.unread_count or 0,
                 last_message_at=_iso(client.last_message_at))
 
@@ -108,22 +109,54 @@ def index():
     token = session.get('omnichannel_csrf')
     if not token:
         token = session['omnichannel_csrf'] = secrets.token_urlsafe(32)
-    return render_template('omnichannel/list.html', inbox_csrf=token)
+    return render_template('omnichannel/list.html', inbox_csrf=token,
+                           inbox_branch_scope=_scope(allow_empty=True))
 
 
 @omnichannel_bp.get('/api/conversations')
 def conversations():
     lab_id = _scope(allow_empty=True)
     if lab_id is None:
-        return jsonify(items=[], page=1, has_next=False, total=0, platforms=[], setup_required=True)
-    query = _clients(lab_id).join(Platform, Platform.id == Client.platform_id)
+        return jsonify(items=[], page=1, has_next=False, total=0, platforms=[], branches=[], has_unassigned_branch=False, setup_required=True,
+                       counts=dict(all=0, human=0, ai=0, unread=0))
+    # The source Page, not the customer phone or booking, determines the branch.
+    # The lab condition prevents exposing a wrongly linked branch from another lab.
+    branch_join = and_(Branch.id == Page.branch_id, Branch.laboratory_id == lab_id)
+    query = _clients(lab_id).join(Platform, Platform.id == Client.platform_id).outerjoin(
+        Branch, branch_join
+    )
+    branches = Branch.query.filter(Branch.laboratory_id == lab_id).order_by(
+        Branch.id.asc()
+    ).all()
+    has_unassigned_branch = db.session.query(Page.page_id).outerjoin(
+        Branch, branch_join
+    ).filter(Page.laboratory_id == lab_id, Branch.id.is_(None)).first() is not None
     search = request.args.get('q', '').strip()[:100]
     if search:
         query = query.filter(or_(Client.sender_id.contains(search, autoescape=True),
-                                 Client.phone_number.contains(search, autoescape=True)))
+                                 Client.phone_number.contains(search, autoescape=True),
+                                 Client.name.contains(search, autoescape=True)))
     platform_id = request.args.get('platform_id', type=int)
     if platform_id is not None:
         query = query.filter(Client.platform_id == platform_id)
+    branch_filter = request.args.get('branch_id', '').strip()
+    if branch_filter == 'unassigned':
+        query = query.filter(Branch.id.is_(None))
+    elif branch_filter:
+        if not branch_filter.isascii() or not branch_filter.isdecimal() or len(branch_filter) > 10:
+            abort(400)
+        branch_id = int(branch_filter)
+        if not 1 <= branch_id <= 2147483647:
+            abort(400)
+        query = query.filter(Branch.id == branch_id)
+    # Counts respect branch, search and platform, but not active mode or pagination.
+    counts_row = query.with_entities(
+        func.count(),
+        func.coalesce(func.sum(case((Client.handover.is_(True), 1), else_=0)), 0),
+        func.coalesce(func.sum(case((Client.handover.is_(False), 1), else_=0)), 0),
+        func.coalesce(func.sum(case((Client.unread_count > 0, 1), else_=0)), 0),
+    ).one()
+    counts = dict(zip(('all', 'human', 'ai', 'unread'), map(int, counts_row)))
     mode = request.args.get('mode', 'all')
     if mode == 'unread':
         query = query.filter(Client.unread_count > 0)
@@ -132,7 +165,7 @@ def conversations():
     elif mode == 'ai':
         query = query.filter(Client.handover.is_(False))
     page = max(1, request.args.get('page', 1, type=int))
-    query = query.add_columns(Platform.name).order_by(
+    query = query.add_columns(Platform.name, Branch.id, Branch.address).order_by(
         Client.last_message_at.desc(), Client.platform_id.asc(),
         Client.page_id.asc(), Client.sender_id.asc()
     )
@@ -141,9 +174,14 @@ def conversations():
     platforms = db.session.query(Platform.id, Platform.name).join(
         Page, Page.platform_id == Platform.id
     ).filter(Page.laboratory_id == lab_id).distinct().order_by(Platform.name).all()
-    return jsonify(items=[_serialize_client(client, name) for client, name in rows],
-                   page=page, has_next=page * 40 < total, total=total,
-                   platforms=[dict(id=p.id, name=p.name) for p in platforms])
+    return jsonify(items=[
+                       _serialize_client(client, name, branch_id, branch_address)
+                       for client, name, branch_id, branch_address in rows
+                   ],
+                   page=page, has_next=page * 40 < total, total=total, counts=counts,
+                   platforms=[dict(id=p.id, name=p.name) for p in platforms],
+                   branches=[dict(id=b.id, name=b.address) for b in branches],
+                   has_unassigned_branch=has_unassigned_branch)
 
 
 @omnichannel_bp.get('/api/messages')
@@ -176,8 +214,36 @@ def messages():
         rows = list(reversed(pagination.items))
         has_more = pagination.has_next
     platform = db.session.get(Platform, client.platform_id)
-    return jsonify(client=_serialize_client(client, platform.name if platform else None),
+    branch = client.page.branch if client.page else None
+    if branch is not None and branch.laboratory_id != client.page.laboratory_id:
+        branch = None
+    return jsonify(client=_serialize_client(
+                       client, platform.name if platform else None,
+                       branch.id if branch else None, branch.address if branch else None
+                   ),
                    items=[_serialize_message(row) for row in rows], has_more=has_more)
+
+
+@omnichannel_bp.post('/api/contact-name')
+def contact_name():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or 'name' not in body:
+        return jsonify(error='بيانات الاسم غير صحيحة'), 400
+    value = body['name']
+    if value is not None and not isinstance(value, str):
+        return jsonify(error='الاسم غير صحيح'), 400
+    value = (value or '').strip()
+    if len(value) > 120 or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        return jsonify(error='الاسم غير صحيح أو أطول من 120 حرفًا'), 400
+    client = _client(lock=True)
+    try:
+        client.name = value or None
+        db.session.commit()
+        return jsonify(name=client.name)
+    except Exception:
+        db.session.rollback()
+        logger.exception('[Omnichannel] Contact name update failed')
+        return jsonify(error='تعذر حفظ الاسم'), 500
 
 
 @omnichannel_bp.post('/api/handover')

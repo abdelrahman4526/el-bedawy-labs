@@ -2,19 +2,103 @@
 {% block title %}المحادثات — معامل الدكتور بديوي{% endblock %}
 {% block topbar_title %}المحادثات الموحدة{% endblock %}
 {% block topbar_sub %}إدارة رسائل WhatsApp وFacebook من مكان واحد{% endblock %}
+{% block topbar_actions %}
+<div class="oc-branch-filter" id="ocBranchSelector">
+  <button type="button" class="oc-branch-trigger" id="ocBranchTrigger" aria-expanded="false" aria-controls="ocBranchMenu">
+    <span class="oc-branch-trigger-icon"><i data-lucide="layers"></i></span>
+    <span class="oc-branch-trigger-text"><span class="oc-branch-trigger-caption">الفرع الحالي</span><span class="oc-branch-trigger-value" id="ocBranchCurrentText">جميع الفروع</span></span>
+    <i class="oc-branch-trigger-arrow" data-lucide="chevron-down"></i>
+  </button>
+  <div id="ocBranchMenu" class="oc-branch-menu" role="region" aria-label="اختيار الفرع" hidden>
+    <div class="oc-branch-menu-head"><span>اختيار الفرع</span><button type="button" class="oc-branch-reset" id="ocBranchReset" hidden>إعادة تعيين</button></div>
+    <label class="oc-branch-search"><i data-lucide="search"></i><input type="search" id="ocBranchSearch" placeholder="ابحث عن فرع..." aria-label="ابحث عن فرع" autocomplete="off"></label>
+    <div class="oc-branch-tabs" id="ocBranchTabs" role="group" aria-label="الفروع المتاحة"></div>
+  </div>
+</div>
+{% endblock %}
 {% block head %}
 <style>
 .oc{--oc-green:#087e65;--oc-border:#e3e9e8;--oc-muted:#657673;--oc-bg:#f2f6f5;color:#1e302e;background:#fff;border:1px solid var(--oc-border);border-radius:15px;display:grid;grid-template-columns:minmax(255px,32%) minmax(0,1fr);height:clamp(500px,72vh,850px);overflow:hidden;font-family:inherit;direction:rtl}.oc *{box-sizing:border-box}.oc button,.oc select,.oc input,.oc textarea{font:inherit}.oc button{cursor:pointer}.oc button:disabled{opacity:.48;cursor:not-allowed}.oc-side,.oc-main{display:flex;flex-direction:column;min-height:0;min-width:0}.oc-side{border-left:1px solid var(--oc-border)}.oc-side-top{padding:17px 15px 12px;border-bottom:1px solid var(--oc-border)}.oc-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.oc-heading h2{font-size:17px;margin:0}.oc-count,.oc-muted{font-size:12px;color:var(--oc-muted)}.oc-search{display:flex;align-items:center;gap:8px;border:1px solid var(--oc-border);border-radius:9px;padding:8px 10px;background:#f7f9f9}.oc-search input{width:100%;min-width:0;border:0;background:transparent;outline:none;color:inherit}.oc-filters{display:flex;gap:6px;margin-top:10px}.oc select{width:50%;min-width:0;border:1px solid var(--oc-border);background:#fff;color:inherit;padding:7px 5px;border-radius:8px;font-size:12px}.oc-list{flex:1;overflow:auto}.oc-item{display:flex;align-items:center;text-align:right;gap:10px;width:100%;background:#fff;color:inherit;padding:13px 12px;border:0;border-bottom:1px solid #f0f2f1;min-height:73px}.oc-item:hover,.oc-item.active{background:#eaf5f1}.oc-item.active{box-shadow:inset -3px 0 var(--oc-green)}.oc-avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;background:#e4f2ed;color:var(--oc-green);font-weight:800;font-size:16px}.oc-avatar.fb{background:#e8efff;color:#2160bc}.oc-item-info{min-width:0;flex:1}.oc-name{font-weight:800;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}.oc-meta{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--oc-muted);margin-top:3px;overflow:hidden}.oc-time{font-size:10px;color:var(--oc-muted);white-space:nowrap}.oc-unread{display:inline-grid;place-items:center;background:var(--oc-green);color:#fff;border-radius:20px;font-size:11px;min-width:20px;height:20px;padding:0 5px}.oc-side-bottom{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-top:1px solid var(--oc-border)}.oc-plain{background:#fff;border:1px solid var(--oc-border);border-radius:8px;padding:6px 10px;color:inherit;font-size:12px}.oc-header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--oc-border);min-height:73px}.oc-header-info{flex:1;min-width:0}.oc-header-info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.oc-status{font-size:11px;font-weight:700;padding:5px 9px;border-radius:20px;color:#087e65;background:#e7f5ee;white-space:nowrap}.oc-status.human{color:#91571b;background:#fff1dc}.oc-toggle{padding:8px 10px;border:1px solid var(--oc-border);border-radius:8px;background:#fff;color:inherit;font-weight:700;font-size:12px}.oc-chat{flex:1;min-height:0;overflow:auto;padding:18px;background:var(--oc-bg);scrollbar-width:thin}.oc-empty{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;color:var(--oc-muted);text-align:center;padding:25px;gap:8px}.oc-empty i,.oc-empty svg{width:40px;height:40px;color:#94aaa3}.oc-row{display:flex;justify-content:flex-start;margin:8px 0;direction:ltr}.oc-row.out{justify-content:flex-end}.oc-bubble{direction:rtl;background:#fff;border:1px solid #e6eae8;border-radius:12px 12px 12px 3px;padding:9px 12px;max-width:min(83%,520px);min-width:95px;box-shadow:0 2px 5px #1e302e06;overflow-wrap:anywhere}.oc-row.out .oc-bubble{background:#dff3e8;border-color:#d2eadc;border-radius:12px 12px 3px 12px}.oc-author{font-size:10px;color:#087e65;font-weight:800;margin-bottom:4px}.oc-body{white-space:pre-wrap;font-size:14px;line-height:1.7;unicode-bidi:plaintext}.oc-foot{font-size:10px;color:#667973;display:flex;justify-content:flex-end;gap:8px;margin-top:6px}.oc-attachment{margin:6px 0;max-width:100%}.oc-attachment img,.oc-attachment video{display:block;max-width:100%;max-height:300px;border-radius:8px;object-fit:contain}.oc-attachment audio{max-width:100%;width:260px;height:42px}.oc-file{display:flex;align-items:center;gap:6px;background:#ffffffa0;padding:8px;border-radius:8px;color:#136653;text-decoration:none;font-size:12px}.oc-more{display:block;margin:0 auto 12px}.oc-composer{padding:12px 14px;border-top:1px solid var(--oc-border);background:#fff}.oc-compose-line{display:flex;align-items:center;gap:8px}.oc-composer textarea{flex:1;min-width:0;resize:vertical;min-height:42px;max-height:130px;border:1px solid var(--oc-border);border-radius:10px;padding:9px 12px;background:#f9fbfa;outline:none;color:inherit}.oc-send{background:var(--oc-green);color:#fff;border:0;border-radius:9px;padding:10px 16px;display:flex;align-items:center;gap:6px;font-weight:700}.oc-attach-btn{display:grid;place-items:center;border:1px solid var(--oc-border);background:#fff;color:var(--oc-muted);border-radius:9px;width:42px;height:42px}.oc-notice{font-size:11px;color:var(--oc-muted);margin-top:7px}.oc-error{color:#a52a2a;font-size:12px;margin-top:6px;white-space:pre-wrap}.oc-file-preview{font-size:12px;margin-bottom:8px;color:var(--oc-green);display:flex;align-items:center;gap:8px}.oc-back{display:none}.oc [hidden]{display:none!important}.oc svg{width:17px;height:17px}.oc-list-msg{padding:22px;text-align:center;color:var(--oc-muted);font-size:13px}.oc-date{font-size:11px;text-align:center;color:var(--oc-muted);margin:12px auto}.oc-live{display:inline-block;width:7px;height:7px;background:#169776;border-radius:50%;margin-left:4px}.oc-live.off{background:#b66a24}
 @media(max-width:760px){.oc{grid-template-columns:1fr;height:75vh}.oc-main{display:none}.oc.open .oc-main{display:flex}.oc.open .oc-side{display:none}.oc-back{display:block}.oc-header{padding:10px;gap:6px}.oc-header .oc-avatar{display:none}.oc-chat{padding:10px}.oc-status{padding:4px;font-size:10px}.oc-toggle{padding:6px;font-size:11px}.oc-bubble{max-width:88%}.oc-send{padding:10px}.oc-send span{display:none}}
+
+.oc-filters select{width:100%}.oc-mode-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}.oc-mode-btn{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:9px 8px;border:1px solid var(--oc-border);border-radius:8px;background:#fff;color:#526460;font-size:12px;font-weight:700;min-width:0}.oc-mode-btn .oc-tab-count{font-size:12px;min-width:24px;padding:2px 5px;border-radius:6px;background:#f0f3f2;text-align:center;font-variant-numeric:tabular-nums}.oc-mode-btn[data-mode="human"]{color:#91571b}.oc-mode-btn[data-mode="human"] .oc-tab-count{background:#fff1dc}.oc-mode-btn[data-mode="ai"]{color:#087e65}.oc-mode-btn[data-mode="ai"] .oc-tab-count{background:#e7f5ee}.oc-mode-btn[aria-pressed="true"]{border-color:var(--oc-green);background:#eaf5f1;color:var(--oc-green)}.oc-mode-btn[data-mode="human"][aria-pressed="true"]{border-color:#d69a43;background:#fff5e6;color:#91571b}.oc-mode-btn:focus-visible{outline:2px solid var(--oc-green);outline-offset:2px}.oc-mode-label{display:flex;align-items:center;gap:5px;min-width:0}.oc-mode-label svg{flex:none;width:15px;height:15px}.oc-item .oc-status{padding:2px 6px;font-size:10px}.oc-item.is-human{box-shadow:inset -3px 0 #d69a43}.oc-item.is-human.active{background:#fff5e6}
+
+.oc-contact-edit{flex:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--oc-border);border-radius:9px;background:#fff;color:var(--oc-green);font-size:17px}.oc-contact-edit:hover{background:#eaf5f1}.oc-contact-row{display:flex;align-items:center;border-bottom:1px solid #f0f2f1;padding-left:8px}.oc-contact-row .oc-item{flex:1;min-width:0;border:0}.oc-contact-phone{display:block;font-size:11px;color:var(--oc-muted);text-align:right;overflow:hidden;text-overflow:ellipsis}.oc-contact-dialog{border:1px solid #e3e9e8;border-radius:16px;padding:22px;width:min(420px,92vw);color:#1e302e;box-shadow:0 18px 60px #0003;direction:rtl}.oc-contact-dialog::backdrop{background:#102c2866}.oc-contact-dialog h3{margin:0 0 10px;font-size:18px}.oc-contact-dialog input{width:100%;padding:11px;border:1px solid #cbdad5;border-radius:9px;font:inherit;margin:12px 0}.oc-contact-dialog input:focus{outline:2px solid #087e65}.oc-contact-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.oc-contact-actions button{font:inherit;cursor:pointer;padding:9px 12px;border-radius:8px;border:1px solid #e3e9e8;background:white}.oc-contact-actions .save{background:#087e65;color:white;border-color:#087e65}.oc-contact-actions .remove{color:#b42318;margin-left:auto}.oc-contact-dialog [hidden]{display:none!important}.oc-contact-dialog button:disabled{opacity:.5;cursor:not-allowed}.oc-contact-dialog p{font-size:13px;color:#657673;margin:8px 0}.oc-contact-dialog .oc-error{color:#a52a2a}
+
+/* The branch selector lives in the page topbar, outside the conversation list. */
+.oc-branch-filter,.oc-branch-menu{--oc-green:#087e65;--oc-border:#dfe8e4;--oc-muted:#73877e;direction:rtl;font-family:inherit;color:#203a31}
+.oc-branch-filter *,.oc-branch-menu *{box-sizing:border-box}
+.oc-branch-filter button,.oc-branch-menu button,.oc-branch-menu input{font-family:inherit}
+.oc-branch-filter [hidden],.oc-branch-menu[hidden],.oc-branch-menu [hidden]{display:none!important}
+.oc-branch-filter{min-width:0;max-width:100%}
+.oc-branch-trigger{display:flex;align-items:center;gap:10px;min-width:196px;max-width:285px;padding:7px 10px;background:#fff;border:1px solid var(--oc-border);border-radius:11px;box-shadow:0 2px 5px #12342608;color:inherit;text-align:right;cursor:pointer}
+.oc-branch-trigger:hover,.oc-branch-trigger[aria-expanded="true"]{border-color:#82b8a8;box-shadow:0 0 0 3px #087e6510}
+.oc-branch-trigger-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#e6f4ee;color:var(--oc-green);flex:none}
+.oc-branch-trigger-icon svg{width:20px;height:20px}
+.oc-branch-trigger-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.oc-branch-trigger-caption{color:var(--oc-muted);font-size:10px;line-height:1.4}
+.oc-branch-trigger-value{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.oc-branch-trigger-arrow{width:16px;height:16px;flex:none;color:var(--oc-muted);transition:transform .15s}
+.oc-branch-trigger[aria-expanded="true"] .oc-branch-trigger-arrow{transform:rotate(180deg)}
+.oc-branch-menu{position:fixed;z-index:1050;width:292px;max-width:calc(100vw - 16px);overflow:hidden;padding:10px;background:#fff;border:1px solid var(--oc-border);border-radius:12px;box-shadow:0 15px 38px #102d2526;display:flex;flex-direction:column;gap:7px}
+.oc-branch-menu-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 5px;font-size:13px;font-weight:800}
+.oc-branch-reset{border:0;background:transparent;color:var(--oc-green);padding:4px;font-weight:700;font-size:11px;cursor:pointer}
+.oc-branch-search{display:flex;align-items:center;gap:7px;padding:8px 10px;background:#f5f8f7;border:1px solid #e4ebe7;border-radius:8px;flex:none}
+.oc-branch-search svg{width:15px;height:15px;flex:none;color:var(--oc-muted)}
+.oc-branch-search input{border:0;background:transparent;outline:0;width:100%;min-width:0;font-size:12px;color:inherit}
+.oc-branch-search:focus-within{border-color:#82b8a8}
+.oc-branch-tabs{display:flex;flex-direction:column;gap:3px;overflow-y:auto;min-height:0;scrollbar-width:thin}
+.oc-branch-btn{display:flex;align-items:center;gap:9px;min-height:39px;flex:none;padding:9px 8px;border:0;border-radius:7px;background:#fff;color:#415b50;text-align:right;font-size:12px;cursor:pointer}
+.oc-branch-btn:hover{background:#f4f8f6}
+.oc-branch-btn[aria-pressed="true"]{background:#e7f4ee;color:var(--oc-green);font-weight:800}
+.oc-branch-btn .oc-branch-label{flex:1;min-width:0;overflow-wrap:anywhere}
+.oc-branch-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--branch-fg,#087e65);margin:0 4px}
+.oc-branch-check{width:16px;flex:none;color:var(--oc-green);text-align:center;font-size:14px;visibility:hidden}
+.oc-branch-btn[aria-pressed="true"] .oc-branch-check{visibility:visible}
+.oc-branch-empty{padding:12px;color:var(--oc-muted);font-size:12px;text-align:center}
+.oc-branch-trigger:focus-visible,.oc-branch-btn:focus-visible,.oc-branch-reset:focus-visible{outline:2px solid var(--oc-green);outline-offset:2px}
+.oc-branch-fallback{display:flex;justify-content:flex-end;margin-bottom:10px;direction:rtl}
+.oc-branch-fallback[hidden]{display:none!important}
+.oc-branch-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;color:var(--branch-fg);background:var(--branch-bg);font-size:10px;font-weight:700;white-space:nowrap;max-width:100%;min-width:0;line-height:1.5}
+.oc-branch-badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.oc-branch-badge span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.oc-branch-tone-0{--branch-fg:#245ca5;--branch-bg:#eaf1ff}
+.oc-branch-tone-1{--branch-fg:#7350a0;--branch-bg:#f1eafa}
+.oc-branch-tone-2{--branch-fg:#926025;--branch-bg:#fff1dc}
+.oc-branch-tone-3{--branch-fg:#087e65;--branch-bg:#e4f3ee}
+.oc-branch-tone-4{--branch-fg:#b34e70;--branch-bg:#fbe9ef}
+.oc-branch-tone-5{--branch-fg:#3e6b91;--branch-bg:#e9f2f8}
+.oc-branch-tone-6{--branch-fg:#876c26;--branch-bg:#f8f1dc}
+.oc-branch-tone-7{--branch-fg:#526f38;--branch-bg:#edf4e4}
+.oc-branch-tone-none{--branch-fg:#657673;--branch-bg:#eef1f0}
+.oc-meta{flex-wrap:wrap;gap:4px}
+.oc-header-branch{margin-top:3px;max-width:100%;overflow:hidden}
+/* Reserve usable inbox space even at high browser zoom or short heights. */
+.oc{height:clamp(600px,76vh,850px)}
+.oc-side-top{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:12px 12px 9px}
+.oc-heading{margin-bottom:8px}
+.oc-search{padding:6px 9px}
+.oc-filters,.oc-mode-tabs{margin-top:7px}
+.oc-mode-btn{padding:6px 8px}
+.oc-list{flex:1 0 180px;min-height:180px;overflow-y:auto;overflow-x:hidden}
+.oc-side-bottom{flex:0 0 auto;padding:7px 10px}
+@media(max-width:760px){.oc{height:78vh;min-height:480px}.oc-branch-trigger{min-width:160px;max-width:220px;padding:6px 8px;gap:7px}.oc-branch-trigger-icon{width:31px;height:31px}.oc-branch-trigger-value{font-size:12px}.oc-side-top{padding:10px 9px 7px}.oc-list{flex-basis:150px;min-height:150px}.oc-header-branch .oc-branch-badge{max-width:100%}}
 </style>
 {% endblock %}
 {% block content %}
+<div id="ocBranchFallback" class="oc-branch-fallback" hidden></div>
 <div class="oc" id="ocRoot">
   <aside class="oc-side">
     <div class="oc-side-top">
       <div class="oc-heading"><h2>صندوق الرسائل</h2><span class="oc-count"><span class="oc-live" id="ocLive"></span><span id="ocTotal">—</span></span></div>
-      <label class="oc-search"><i data-lucide="search"></i><input id="ocSearch" type="search" placeholder="ابحث برقم الهاتف أو المعرف" aria-label="بحث المحادثات"></label>
-      <div class="oc-filters"><select id="ocPlatform" aria-label="المنصة"><option value="">كل المنصات</option></select><select id="ocMode" aria-label="حالة المحادثة"><option value="all">كل المحادثات</option><option value="unread">غير مقروءة</option><option value="human">الموظف يتابع</option><option value="ai">الذكاء الاصطناعي</option></select></div>
+      <label class="oc-search"><i data-lucide="search"></i><input id="ocSearch" type="search" placeholder="ابحث بالاسم أو رقم الهاتف أو المعرف" aria-label="بحث المحادثات"></label>
+      <div class="oc-filters"><select id="ocPlatform" aria-label="المنصة"><option value="">كل المنصات</option></select></div>
+      <div class="oc-mode-tabs" id="ocModeTabs" role="group" aria-label="فلترة المحادثات حسب الحالة">
+        <button type="button" class="oc-mode-btn" data-mode="all" aria-pressed="true"><span class="oc-mode-label"><i data-lucide="messages-square"></i>الكل</span><span class="oc-tab-count" id="ocCountAll">—</span></button>
+        <button type="button" class="oc-mode-btn" data-mode="human" aria-pressed="false"><span class="oc-mode-label"><i data-lucide="headset"></i>تدخل بشري</span><span class="oc-tab-count" id="ocCountHuman">—</span></button>
+        <button type="button" class="oc-mode-btn" data-mode="ai" aria-pressed="false"><span class="oc-mode-label"><i data-lucide="bot"></i>الذكاء الاصطناعي</span><span class="oc-tab-count" id="ocCountAi">—</span></button>
+        <button type="button" class="oc-mode-btn" data-mode="unread" aria-pressed="false"><span class="oc-mode-label"><i data-lucide="mail"></i>غير مقروءة</span><span class="oc-tab-count" id="ocCountUnread">—</span></button>
+      </div>
     </div>
     <div class="oc-list" id="ocList"><div class="oc-list-msg">جاري تحميل المحادثات...</div></div>
     <div class="oc-side-bottom"><button class="oc-plain" id="ocPrev" disabled>السابق</button><span class="oc-muted" id="ocPage">1</span><button class="oc-plain" id="ocNext" disabled>التالي</button></div>
@@ -22,7 +106,7 @@
   <section class="oc-main">
     <div class="oc-empty" id="ocWelcome"><i data-lucide="messages-square"></i><strong>اختر محادثة للبدء</strong><span>ستظهر هنا الرسائل والصور والتسجيلات الصوتية.</span></div>
     <div class="oc-header" id="ocHeader" hidden>
-      <button class="oc-plain oc-back" id="ocBack" aria-label="العودة">→</button><div class="oc-avatar" id="ocAvatar">و</div><div class="oc-header-info"><strong id="ocName" dir="auto"></strong><span class="oc-muted" id="ocChannel"></span></div><span id="ocStatus" class="oc-status"></span><button class="oc-toggle" id="ocToggle"></button>
+      <button class="oc-plain oc-back" id="ocBack" aria-label="العودة">→</button><div class="oc-avatar" id="ocAvatar">و</div><div class="oc-header-info"><strong id="ocName" dir="auto"></strong><span class="oc-muted" id="ocChannel"></span><div class="oc-header-branch" id="ocHeaderBranch"></div></div><button type="button" class="oc-contact-edit" id="ocEditName" title="تعديل اسم العميل" aria-label="تعديل اسم العميل">✎</button><span id="ocStatus" class="oc-status"></span><button class="oc-toggle" id="ocToggle"></button>
     </div>
     <div class="oc-chat" id="ocChat" hidden aria-label="رسائل المحادثة">
       <button class="oc-plain oc-more" id="ocOlder" hidden>تحميل الرسائل السابقة</button><div id="ocMessages"></div>
@@ -34,18 +118,124 @@
     </form>
   </section>
 </div>
+<dialog class="oc-contact-dialog" id="ocContactDialog" aria-labelledby="ocContactTitle">
+  <form id="ocContactForm">
+    <h3 id="ocContactTitle">اسم العميل</h3>
+    <p id="ocContactPhone" dir="ltr" style="text-align:right"></p>
+    <label for="ocContactInput">اسم العميل</label>
+    <input id="ocContactInput" maxlength="120" placeholder="اكتب اسم العميل" autocomplete="off" dir="auto">
+    <p>الاسم يظهر لجميع الموظفين المصرح لهم.</p>
+    <div id="ocContactError" class="oc-error" role="alert"></div>
+    <div class="oc-contact-actions" id="ocContactActions">
+      <button type="button" class="remove" id="ocContactRemove">مسح الاسم</button>
+      <button type="button" id="ocContactCancel">إلغاء</button>
+      <button type="submit" class="save" id="ocContactSave">حفظ الاسم</button>
+    </div>
+    <div id="ocContactConfirm" hidden>
+      <strong>هل تريد مسح اسم العميل؟</strong>
+      <p>سيظهر رقم الهاتف بدل الاسم، ولن يتم حذف المحادثة.</p>
+      <div class="oc-contact-actions"><button type="button" id="ocContactUndo">إلغاء</button><button type="button" class="remove" id="ocContactDelete">تأكيد المسح</button></div>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
 (()=>{
 'use strict';
-const urls={{ {'list':url_for('omnichannel.conversations'),'messages':url_for('omnichannel.messages'),'handover':url_for('omnichannel.handover'),'read':url_for('omnichannel.mark_read'),'send':url_for('omnichannel.send_message')}|tojson }};
+const urls={{ {'list':url_for('omnichannel.conversations'),'contactName':url_for('omnichannel.contact_name'),'messages':url_for('omnichannel.messages'),'handover':url_for('omnichannel.handover'),'read':url_for('omnichannel.mark_read'),'send':url_for('omnichannel.send_message')}|tojson }};
 const csrf={{ inbox_csrf|tojson }};
-const $=id=>document.getElementById(id), ui={root:$('ocRoot'),list:$('ocList'),chat:$('ocChat'),messages:$('ocMessages'),search:$('ocSearch'),platform:$('ocPlatform'),mode:$('ocMode'),error:$('ocError'),file:$('ocFile'),text:$('ocText')};
-let selected=null, page=1, listEpoch=0, selectionEpoch=0, listBusy=false, messageBusy=false, sending=false, toggling=false, searchTimer, lastListSignature='', hasOlder=false, cursor=0, lastRead=0;
+const branchScope={{ inbox_branch_scope|tojson }};
+const $=id=>document.getElementById(id), ui={root:$('ocRoot'),list:$('ocList'),chat:$('ocChat'),messages:$('ocMessages'),search:$('ocSearch'),platform:$('ocPlatform'),error:$('ocError'),file:$('ocFile'),text:$('ocText')};
+let mode="all", selected=null, page=1, listEpoch=0, selectionEpoch=0, listBusy=false, messageBusy=false, sending=false, toggling=false, searchTimer, lastListSignature='', hasOlder=false, cursor=0, lastRead=0;
 const records=new Map(), elements=new Map(), signatures=new Map();
+const branchStorageKey='elbedawy:omnichannel:branch:v1:'+String(branchScope??'none');
+let branchFilter=readBranchPreference(), branchOptions=[], branchSignature=null;
+function readBranchPreference(){try{const v=localStorage.getItem(branchStorageKey)||'';if(v==='unassigned'){localStorage.removeItem(branchStorageKey);return '';}return /^[1-9]\d{0,9}$/.test(v)&&Number(v)<=2147483647?v:'';}catch{return '';}}
+function persistBranchPreference(){try{if(branchFilter)localStorage.setItem(branchStorageKey,branchFilter);else localStorage.removeItem(branchStorageKey);}catch{/* The active filter still works if storage is blocked. */}}
+function shortBranchLabel(value){
+  const full=String(value||'').trim();
+  const prefix=full.split(/\s*[-–—]?\s*[0-9٠-٩۰-۹]/,1)[0].trim();
+  return prefix.length>4 && prefix.split(/\s+/).length>=2 ? prefix : full;
+}
+function branchLabel(c){return shortBranchLabel(c.branch_name);}
+function branchMatches(c,filter){return !filter||String(c.branch_id)===filter;}
+function branchTone(id){return id==null||id===''?'none':String((Number(id)-1)%8);}
+function branchBadge(c){const badge=el('span','oc-branch-badge oc-branch-tone-'+branchTone(c.branch_id));badge.title=c.branch_name||'';badge.append(el('span','',branchLabel(c)));return badge;}
+function branchFilterLabel(){return branchFilter?(shortBranchLabel(branchOptions.find(b=>String(b.id)===branchFilter)?.name)||'الفرع المختار'):'جميع الفروع';}
+function paintBranchChoices(){
+  const tabs=$('ocBranchTabs'), term=$('ocBranchSearch').value.trim().toLocaleLowerCase(), sig=JSON.stringify([branchOptions,term]);
+  if(sig!==branchSignature){
+    branchSignature=sig;tabs.replaceChildren();
+    const choices=[{id:'',name:'جميع الفروع'},...branchOptions].filter(b=>String(b.name||'').toLocaleLowerCase().includes(term));
+    for(const b of choices){
+      const button=el('button','oc-branch-btn');button.type='button';button.dataset.branch=String(b.id);button.title=b.name;
+      const dot=el('span','oc-branch-dot oc-branch-tone-'+branchTone(b.id));dot.setAttribute('aria-hidden','true');
+      const check=el('span','oc-branch-check','✓');check.setAttribute('aria-hidden','true');
+      button.append(dot,el('span','oc-branch-label',shortBranchLabel(b.name)),check);tabs.append(button);
+    }
+    if(!choices.length)tabs.append(el('div','oc-branch-empty','لا توجد فروع مطابقة.'));
+  }
+  for(const b of tabs.querySelectorAll('[data-branch]'))b.setAttribute('aria-pressed',String(b.dataset.branch===branchFilter));
+  $('ocBranchReset').hidden=!branchFilter;
+  $('ocBranchCurrentText').textContent=branchFilterLabel();
+  $('ocBranchTrigger').title=branchOptions.find(b=>String(b.id)===branchFilter)?.name||branchFilterLabel();
+}
+function positionBranchMenu(){
+  const menu=$('ocBranchMenu');if(menu.hidden)return;
+  const r=$('ocBranchTrigger').getBoundingClientRect(), w=menu.offsetWidth, vh=window.innerHeight;
+  const below=vh-r.bottom-14, above=r.top-14, flip=below<220&&above>below;
+  menu.style.maxHeight=Math.max(100,flip?above:below)+'px';
+  menu.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px';
+  menu.style.top=(flip?Math.max(8,r.top-menu.offsetHeight-7):r.bottom+7)+'px';
+}
+function closeBranchMenu(restoreFocus=false){
+  $('ocBranchMenu').hidden=true;$('ocBranchTrigger').setAttribute('aria-expanded','false');
+  if(restoreFocus)$('ocBranchTrigger').focus();
+}
+function openBranchMenu(){
+  $('ocBranchSearch').value='';paintBranchChoices();$('ocBranchMenu').hidden=false;
+  $('ocBranchTrigger').setAttribute('aria-expanded','true');positionBranchMenu();$('ocBranchSearch').focus();
+}
+function closeChatForBranch(){
+  selectionEpoch++;messageBusy=false;selected=null;cursor=0;lastRead=0;hasOlder=false;
+  records.clear();elements.clear();signatures.clear();ui.messages.replaceChildren();
+  ui.text.value='';clearFile();error('');ui.root.classList.remove('open');
+  $('ocWelcome').hidden=false;for(const id of ['ocHeader','ocChat','ocForm'])$(id).hidden=true;
+}
+function changeBranch(next){
+  next=String(next);if(next===branchFilter)return true;if(sending||toggling||contactBusy)return false;
+  if(selected&&!branchMatches(selected,next)){
+    if((ui.text.value.trim()||ui.file.files.length)&&!confirm('هل تريد تجاهل المسودة الحالية وتغيير الفرع؟'))return false;
+    closeChatForBranch();
+  }
+  branchFilter=next;persistBranchPreference();page=1;lastListSignature='';
+  ui.list.replaceChildren(el('div','oc-list-msg','جاري تحميل المحادثات...'));
+  for(const id of ['ocCountAll','ocCountHuman','ocCountAi','ocCountUnread','ocTotal'])$(id).textContent='—';
+  $('ocPrev').disabled=true;$('ocNext').disabled=true;
+  paintBranchChoices();loadList(true);return true;
+}
+$('ocBranchTabs').addEventListener('click',e=>{const b=e.target.closest('[data-branch]');if(b&&changeBranch(b.dataset.branch))closeBranchMenu(true);});
+$('ocBranchReset').onclick=()=>{if(changeBranch(''))closeBranchMenu(true);};
+$('ocBranchTrigger').onclick=()=>{$('ocBranchMenu').hidden?openBranchMenu():closeBranchMenu(true);};
+$('ocBranchSearch').oninput=()=>{paintBranchChoices();positionBranchMenu();};
+// Keep the popover above the inbox and outside any topbar overflow clipping.
+document.body.append($('ocBranchMenu'));
+document.addEventListener('click',e=>{if(!$('ocBranchMenu').hidden&&!$('ocBranchSelector').contains(e.target)&&!$('ocBranchMenu').contains(e.target))closeBranchMenu();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ocBranchMenu').hidden){e.preventDefault();closeBranchMenu(true);}});
+window.addEventListener('resize',()=>closeBranchMenu());
+window.addEventListener('scroll',positionBranchMenu,true);
+// If the base layout hides topbar actions at a narrow breakpoint, keep the filter available.
+const branchSelector=$('ocBranchSelector'), branchHome=branchSelector.parentElement, branchFallback=$('ocBranchFallback');
+function ensureBranchVisible(){
+  if(branchSelector.parentElement!==branchHome){branchHome.append(branchSelector);branchFallback.hidden=true;}
+  if(!branchSelector.getClientRects().length){branchFallback.hidden=false;branchFallback.append(branchSelector);}
+}
+ensureBranchVisible();window.addEventListener('resize',ensureBranchVisible);
 const key=c=>JSON.stringify([c.platform_id,c.page_id,c.sender_id]);
-const name=c=>c.phone_number||c.sender_id;
+const phone=c=>c.phone_number||c.sender_id;
+const name=c=>c.name||phone(c);
+const avatar=c=>c.name?Array.from(c.name)[0]:(isFB(c)?'f':'و');
 const isFB=c=>/facebook|messenger/i.test(c.platform_name||'');
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function endpoint(url,c,extra={}){const p=new URLSearchParams(extra);if(c){p.set('platform_id',c.platform_id);p.set('page_id',c.page_id);p.set('sender_id',c.sender_id);}return url+'?'+p.toString();}
@@ -54,8 +244,17 @@ function post(url,c,data){return api(endpoint(url,c),{method:'POST',headers:{'Co
 function time(value,withDate=false){if(!value)return '';const d=new Date(value);if(Number.isNaN(d.getTime()))return '';return new Intl.DateTimeFormat('ar-EG',withDate?{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}:{hour:'2-digit',minute:'2-digit'}).format(d);}
 function error(text){ui.error.textContent=text||'';}
 function live(ok){$('ocLive').classList.toggle('off',!ok);}
-function paintHeader(){if(!selected)return;$('ocName').textContent=name(selected);$('ocChannel').textContent=(selected.platform_name||'')+' · '+selected.page_id;$('ocAvatar').textContent=isFB(selected)?'f':'و';$('ocAvatar').classList.toggle('fb',isFB(selected));$('ocStatus').textContent=selected.handover?'متابعة بشرية':'AI نشط';$('ocStatus').classList.toggle('human',selected.handover);$('ocToggle').textContent=selected.handover?'تشغيل AI':'إيقاف AI';$('ocToggle').disabled=toggling||sending;}
-async function loadList(force=false){if(listBusy&&!force)return;const epoch=++listEpoch;listBusy=true;try{const d=await api(endpoint(urls.list,null,{q:ui.search.value,platform_id:ui.platform.value,mode:ui.mode.value,page}));if(epoch!==listEpoch)return;live(true);$('ocTotal').textContent=d.total+' محادثة';$('ocPage').textContent=page;$('ocPrev').disabled=page<=1;$('ocNext').disabled=!d.has_next;const filterValue=ui.platform.value, ps=JSON.stringify(d.platforms);if(ui.platform.dataset.signature!==ps){ui.platform.replaceChildren(new Option('كل المنصات',''));for(const p of d.platforms)ui.platform.add(new Option(p.name,p.id));ui.platform.value=filterValue;ui.platform.dataset.signature=ps;}const sig=JSON.stringify([d.items,d.setup_required,selected?key(selected):null]);if(sig===lastListSignature)return;lastListSignature=sig;ui.list.replaceChildren();if(!d.items.length)ui.list.append(el('div','oc-list-msg',d.setup_required?'أضف المعمل الرئيسي من إدارة المعامل أولاً.':'لا توجد محادثات'));for(const c of d.items){const b=el('button','oc-item'+(selected&&key(selected)===key(c)?' active':''));b.type='button';const a=el('span','oc-avatar'+(isFB(c)?' fb':''),isFB(c)?'f':'و');const info=el('span','oc-item-info');const title=el('span','oc-name',name(c));title.dir='auto';info.append(title,el('span','oc-meta',(c.platform_name||'')+' · '+(c.handover?'موظف':'AI')));const end=el('span');end.append(el('div','oc-time',time(c.last_message_at,true)));if(c.unread_count)end.append(el('span','oc-unread',String(c.unread_count)));b.append(a,info,end);b.addEventListener('click',()=>open(c));ui.list.append(b);}}catch(e){if(epoch!==listEpoch)return;live(false);if(!ui.list.querySelector('.oc-item'))ui.list.replaceChildren(el('div','oc-list-msg',e.message));}finally{if(epoch===listEpoch)listBusy=false;}}
+function paintHeader(){if(!selected)return;$('ocName').textContent=name(selected);$('ocChannel').textContent=(selected.platform_name||'')+' · '+phone(selected);$('ocHeaderBranch').replaceChildren(...(selected.branch_id!=null&&selected.branch_name?[branchBadge(selected)]:[]));$('ocAvatar').textContent=avatar(selected);$('ocAvatar').classList.toggle('fb',isFB(selected));$('ocStatus').textContent=selected.handover?'متابعة بشرية':'AI نشط';$('ocStatus').classList.toggle('human',selected.handover);$('ocToggle').textContent=selected.handover?'تشغيل AI':'إيقاف AI';$('ocToggle').disabled=toggling||sending;}
+async function loadList(force=false){if(listBusy&&!force)return;const epoch=++listEpoch;listBusy=true;try{const d=await api(endpoint(urls.list,null,{q:ui.search.value,platform_id:ui.platform.value,branch_id:branchFilter,mode,page}));if(epoch!==listEpoch)return;live(true);branchOptions=(d.branches||[]).map(b=>({id:String(b.id),name:b.name}));paintBranchChoices();for(const [k,id] of Object.entries({all:'ocCountAll',human:'ocCountHuman',ai:'ocCountAi',unread:'ocCountUnread'}))$(id).textContent=d.counts?.[k]??'—';if(page>1&&d.total<=(page-1)*40){page=Math.max(1,Math.ceil(d.total/40));loadList(true);return;}$('ocTotal').textContent=d.total+' محادثة';$('ocPage').textContent=page;$('ocPrev').disabled=page<=1;$('ocNext').disabled=!d.has_next;const filterValue=ui.platform.value, ps=JSON.stringify(d.platforms);if(ui.platform.dataset.signature!==ps){ui.platform.replaceChildren(new Option('كل المنصات',''));for(const p of d.platforms)ui.platform.add(new Option(p.name,p.id));ui.platform.value=filterValue;ui.platform.dataset.signature=ps;}const sig=JSON.stringify([d.items,d.setup_required,branchFilter,selected?key(selected):null]);if(sig===lastListSignature)return;lastListSignature=sig;ui.list.replaceChildren();if(!d.items.length)ui.list.append(el('div','oc-list-msg',d.setup_required?'أضف المعمل الرئيسي من إدارة المعامل أولاً.':'لا توجد محادثات'));for(const c of d.items){const b=el('button','oc-item'+(c.handover?' is-human':'')+(selected&&key(selected)===key(c)?' active':''));b.type='button';const a=el('span','oc-avatar'+(isFB(c)?' fb':''),avatar(c));const info=el('span','oc-item-info');const title=el('span','oc-name',name(c));title.dir='auto';const meta=el('span','oc-meta',c.platform_name||'');if(c.branch_id!=null&&c.branch_name)meta.append(branchBadge(c));meta.append(el('span','oc-status'+(c.handover?' human':''),c.handover?'تدخل بشري':'AI'));info.append(title);if(c.name){const number=el('span','oc-contact-phone',phone(c));number.dir='ltr';info.append(number);}info.append(meta);const end=el('span');end.append(el('div','oc-time',time(c.last_message_at,true)));if(c.unread_count)end.append(el('span','oc-unread',String(c.unread_count)));b.append(a,info,end);b.addEventListener('click',()=>open(c));const row=el('div','oc-contact-row');const edit=el('button','oc-contact-edit',c.name?'✎':'+');edit.type='button';edit.title=c.name?'تعديل اسم العميل':'إضافة اسم العميل';edit.setAttribute('aria-label',edit.title);edit.onclick=()=>editContact(c);row.append(b,edit);ui.list.append(row);}}catch(e){if(epoch!==listEpoch)return;live(false);if(!ui.list.querySelector('.oc-item'))ui.list.replaceChildren(el('div','oc-list-msg',e.message));}finally{if(epoch===listEpoch)listBusy=false;}}
+let contactTarget=null, contactBusy=false, contactRevision=0;
+const contactDialog=$('ocContactDialog'), contactInput=$('ocContactInput');
+function contactControls(busy){contactBusy=busy;for(const id of ['ocContactSave','ocContactCancel','ocContactRemove','ocContactUndo','ocContactDelete'])$(id).disabled=busy;contactInput.disabled=busy;}
+function contactConfirm(show){$('ocContactActions').hidden=show;$('ocContactConfirm').hidden=!show;}
+function editContact(c){if(contactBusy)return;contactTarget={...c};$('ocContactTitle').textContent=c.name?'تعديل اسم العميل':'إضافة اسم العميل';$('ocContactPhone').textContent=phone(c);contactInput.value=c.name||'';$('ocContactRemove').hidden=!c.name;$('ocContactError').textContent='';contactConfirm(false);contactDialog.showModal();contactInput.focus();}
+async function saveContact(value){if(contactBusy||!contactTarget)return;const c=contactTarget;contactControls(true);$('ocContactError').textContent='';try{const d=await post(urls.contactName,c,{name:value});contactRevision++;if(selected&&key(selected)===key(c)){selected.name=d.name;paintHeader();}lastListSignature='';contactDialog.close();loadList(true);}catch(e){$('ocContactError').textContent=e.message;}finally{contactControls(false);}}
+$('ocEditName').onclick=()=>{if(selected)editContact(selected);};
+$('ocContactForm').onsubmit=e=>{e.preventDefault();const value=contactInput.value.trim();if(!value){$('ocContactError').textContent='اكتب اسم العميل أو اختر مسح الاسم.';return;}saveContact(value);};
+$('ocContactCancel').onclick=()=>contactDialog.close();$('ocContactRemove').onclick=()=>contactConfirm(true);$('ocContactUndo').onclick=()=>contactConfirm(false);$('ocContactDelete').onclick=()=>saveContact(null);contactDialog.addEventListener('cancel',e=>{if(contactBusy)e.preventDefault();});
 function attachmentNode(a){const wrap=el('div','oc-attachment');const link=el('a','oc-file',a.file_name||'ملف مرفق');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';if(a.type==='image'){const img=el('img');img.src=a.url;img.alt=a.file_name||'صورة';img.loading='lazy';link.replaceChildren(img);link.style.background='transparent';link.style.padding='0';wrap.append(link);}else if(a.type==='audio'||a.type==='video'){const media=el(a.type==='audio'?'audio':'video');media.controls=true;media.preload='none';media.src=a.url;wrap.append(media,link);}else{wrap.append(link);}return wrap;}
 const statuses={pending:'قيد الإرسال',sent:'تم الإرسال',delivered:'تم التسليم',read:'تمت القراءة',failed:'فشل الإرسال'};
 function messageNode(m){const r=el('div','oc-row'+(m.direction==='outbound'?' out':''));const b=el('div','oc-bubble');if(m.direction==='outbound')b.append(el('div','oc-author',m.sender_type==='human'?'موظف خدمة العملاء':'المساعد الذكي'));if(m.content)b.append(el('div','oc-body',m.content));for(const a of m.attachments||[])b.append(attachmentNode(a));if(!m.content&&!(m.attachments||[]).length)b.append(el('div','oc-muted','مرفق غير متاح ('+(m.message_type||'رسالة')+')'));const f=el('div','oc-foot');f.append(el('span','',time(m.created_at,true)));if(m.direction==='outbound'&&m.delivery_status)f.append(el('span','',statuses[m.delivery_status]||m.delivery_status));b.append(f);r.append(b);return r;}
@@ -64,16 +263,16 @@ function merge(items,kind){const oldHeight=ui.chat.scrollHeight,oldTop=ui.chat.s
 const rows=ordered();let pos=ui.messages.firstChild;for(const m of rows){const n=elements.get(m.id);if(n!==pos)ui.messages.insertBefore(n,pos);else pos=pos.nextSibling; if(n!==pos)pos=n.nextSibling;}
 $('ocOlder').hidden=!hasOlder;if(kind==='initial'||(kind!=='older'&&nearBottom))ui.chat.scrollTop=ui.chat.scrollHeight;else if(kind==='older')ui.chat.scrollTop=oldTop+ui.chat.scrollHeight-oldHeight;}
 async function markRead(epoch){if(epoch!==selectionEpoch||!selected||document.hidden||!ui.root.classList.contains('open')||ui.chat.scrollHeight-ui.chat.scrollTop-ui.chat.clientHeight>90)return;let seen=0;for(const m of records.values())if(m.direction==='inbound')seen=Math.max(seen,m.id);if(!seen||seen===lastRead)return;const c=selected;try{const d=await post(urls.read,c,{seen_id:seen});if(epoch===selectionEpoch){if(!d.unread_count)lastRead=seen;selected.unread_count=d.unread_count;}}catch(e){console.warn('Unable to mark conversation read');}}
-async function loadMessages(kind='refresh'){if(!selected||messageBusy)return;const epoch=selectionEpoch,c=selected;messageBusy=true;try{if(kind==='older'){const first=ordered()[0];if(!first)return;const d=await api(endpoint(urls.messages,c,{before:first.id}));if(epoch!==selectionEpoch)return;hasOlder=d.has_more;merge(d.items,'older');return;}const latest=await api(endpoint(urls.messages,c));if(epoch!==selectionEpoch)return;selected={...selected,...latest.client};paintHeader();if(kind==='initial'){hasOlder=latest.has_more;cursor=latest.items.reduce((max,m)=>Math.max(max,m.id),0);}else{const more=await api(endpoint(urls.messages,c,{after:cursor}));if(epoch!==selectionEpoch)return;merge(more.items,'refresh');cursor=more.items.reduce((max,m)=>Math.max(max,m.id),cursor); // continue from cursor on subsequent polls if more than 50 arrived
+async function loadMessages(kind='refresh'){if(!selected||messageBusy)return;const epoch=selectionEpoch,c=selected;messageBusy=true;try{if(kind==='older'){const first=ordered()[0];if(!first)return;const d=await api(endpoint(urls.messages,c,{before:first.id}));if(epoch!==selectionEpoch)return;hasOlder=d.has_more;merge(d.items,'older');return;}const revision=contactRevision;const latest=await api(endpoint(urls.messages,c));if(epoch!==selectionEpoch)return;if(revision!==contactRevision)delete latest.client.name;selected={...selected,...latest.client};paintHeader();if(kind==='initial'){hasOlder=latest.has_more;cursor=latest.items.reduce((max,m)=>Math.max(max,m.id),0);}else{const more=await api(endpoint(urls.messages,c,{after:cursor}));if(epoch!==selectionEpoch)return;merge(more.items,'refresh');cursor=more.items.reduce((max,m)=>Math.max(max,m.id),cursor); // continue from cursor on subsequent polls if more than 50 arrived
 }merge(latest.items,kind);await markRead(epoch);live(true);}catch(e){if(epoch===selectionEpoch){error(e.message);live(false);}}finally{if(epoch===selectionEpoch)messageBusy=false;}}
 async function open(c){if(sending||toggling)return;if(selected&&key(c)===key(selected)){ui.root.classList.add('open');return;}if((ui.text.value.trim()||ui.file.files.length)&&!confirm('هل تريد تجاهل المسودة الحالية؟'))return;selectionEpoch++;messageBusy=false;selected=c;cursor=0;lastRead=0;hasOlder=false;records.clear();elements.clear();signatures.clear();ui.messages.replaceChildren();ui.text.value='';clearFile();error('');ui.root.classList.add('open');$('ocWelcome').hidden=true;for(const id of ['ocHeader','ocChat','ocForm'])$(id).hidden=false;paintHeader();lastListSignature='';loadList(true);await loadMessages('initial');}
 function clearFile(){ui.file.value='';$('ocFilename').textContent='';$('ocFilePreview').hidden=true;}
 $('ocBack').onclick=()=>{ui.root.classList.remove('open');};$('ocOlder').onclick=()=>loadMessages('older');ui.chat.addEventListener('scroll',()=>{if(!messageBusy)markRead(selectionEpoch);});$('ocAttach').onclick=()=>ui.file.click();$('ocRemove').onclick=clearFile;ui.file.onchange=()=>{$('ocFilename').textContent=ui.file.files[0]?.name||'';$('ocFilePreview').hidden=!ui.file.files.length;};
-ui.search.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{page=1;loadList(true);},250);};for(const s of [ui.platform,ui.mode])s.onchange=()=>{page=1;loadList(true);};$('ocPrev').onclick=()=>{if(page>1){page--;loadList(true);}};$('ocNext').onclick=()=>{page++;loadList(true);};
+ui.search.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{page=1;loadList(true);},250);};ui.platform.onchange=()=>{page=1;loadList(true);};for(const b of $('ocModeTabs').querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;for(const tab of $('ocModeTabs').querySelectorAll('[data-mode]'))tab.setAttribute('aria-pressed',String(tab.dataset.mode===mode));page=1;loadList(true);};$('ocPrev').onclick=()=>{if(page>1){page--;loadList(true);}};$('ocNext').onclick=()=>{page++;loadList(true);};
 $('ocToggle').onclick=async()=>{if(!selected||toggling||sending)return;const c=selected,epoch=selectionEpoch;toggling=true;paintHeader();error('');try{const d=await post(urls.handover,c,{handover:!c.handover});if(epoch===selectionEpoch)selected.handover=d.handover;loadList(true);}catch(e){error(e.message);}finally{toggling=false;paintHeader();}};
 $('ocForm').onsubmit=async e=>{e.preventDefault();if(!selected||sending||toggling)return;const text=ui.text.value.trim(),file=ui.file.files[0];if(!text&&!file)return;const c=selected,epoch=selectionEpoch;const form=new FormData();form.append('text',text);if(file)form.append('file',file);sending=true;$('ocSend').disabled=true;ui.text.disabled=true;$('ocAttach').disabled=true;$('ocRemove').disabled=true;paintHeader();error('');try{const d=await api(endpoint(urls.send,c),{method:'POST',body:form});if(epoch===selectionEpoch){merge(d.items||[],'refresh');ui.text.value='';clearFile();selected.handover=true;ui.chat.scrollTop=ui.chat.scrollHeight;}}catch(e){if(epoch===selectionEpoch){if(e.data?.items)merge(e.data.items,'refresh');error(e.message);}}finally{sending=false;$('ocSend').disabled=false;ui.text.disabled=false;$('ocAttach').disabled=false;$('ocRemove').disabled=false;paintHeader();loadMessages();loadList(true);}};
 ui.text.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ocForm').requestSubmit();}});
-loadList();setInterval(()=>{if(!document.hidden){loadList();if(selected&&!sending&&!toggling)loadMessages();}},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadList();loadMessages();}});
+paintBranchChoices();loadList();setInterval(()=>{if(!document.hidden){loadList();if(selected&&!sending&&!toggling)loadMessages();}},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){loadList();loadMessages();}});
 })();
 </script>
 {% endblock %}

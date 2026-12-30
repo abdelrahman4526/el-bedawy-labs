@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}تعديل الحجز{% endblock %}
+{% block topbar_title %}تعديل الحجز{% endblock %}
+{% block topbar_sub %}تعديل بيانات الحجز{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;">
+<div class="card-header"><span class="card-title">بيانات الحجز</span></div>
+<form action="{{ url_for('bookings.edit_booking', booking_id=visit.id) }}" method="POST" style="padding:1.5rem;">
+<div class="form-grid">
+<div class="form-group full-width"><label>اسم المريض</label><input type="text" name="name" class="form-control" placeholder="الاسم الكامل" required value="{{ request.form.get('name', visit.name or '') }}"></div>
+<div class="form-group full-width">
+<label for="age">سن المريض <span style="color:#f87171;">*</span></label>
+<input id="age" type="text" name="age" class="form-control" placeholder="مثال: ٣٥ سنة أو ٦ شهور" maxlength="50" required value="{{ request.form.get('age', visit.age or '') }}">
+</div>
+<div class="form-group full-width"><label>رقم الهاتف</label><input type="text" name="phone_number" class="form-control" placeholder="01xxxxxxxxx" required value="{{ request.form.get('phone_number', visit.phone_number or '') }}"></div>
+<div class="form-group full-width"><label>تاريخ الحجز</label><input type="text" name="date" class="form-control" placeholder="2026-12-28"  value="{{ request.form.get('date', visit.date or '') }}"></div>
+<div class="form-group full-width"><label>وقت الحجز</label><input type="text" name="time" class="form-control" placeholder="10:00 AM"  value="{{ request.form.get('time', visit.time or '') }}"></div>
+<div class="form-group full-width"><label>العنوان</label><input type="text" name="address" class="form-control" placeholder="العنوان بالتفصيل" required maxlength="255" value="{{ request.form.get('address', visit.address or '') }}"></div>
+<div class="form-group full-width"><label>رابط الموقع (اختياري)</label><input type="url" name="location_url" class="form-control" placeholder="https://maps.app.goo.gl/..." maxlength="4096" dir="ltr" value="{{ request.form.get('location_url', visit.location_url or '') }}"></div>
+<div class="form-group full-width"><label>تفاصيل إضافية</label><textarea name="details" class="form-control" rows="3" placeholder="أي ملاحظات إضافية (اختياري)">{{ request.form.get('details', visit.details or '') }}</textarea></div>
+</div>
+{% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="alert alert-{{ category }}" style="margin-bottom:1rem;">{{ message }}</div>{% endfor %}{% endwith %}
+<div class="form-actions"><button type="submit" class="btn btn-primary btn-submit">حفظ التعديلات</button><a href="{{ url_for('bookings.booking_detail', booking_id=visit.id) }}" class="btn btn-ghost">رجوع</a></div>
+</form></div>{% endblock %}

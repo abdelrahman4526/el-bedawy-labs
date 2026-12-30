@@ -42,7 +42,7 @@ def admin_subscription():
         return redirect(url_for("main.dashboard"))
 
     return render_template(
-        "subscription/index.html",
+        "subscription.html",
         subscription=service.subscription,
         status=service.get_status(),
         alert=service.get_alert(),

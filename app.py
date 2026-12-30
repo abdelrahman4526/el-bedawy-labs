@@ -104,7 +104,8 @@ def create_app(config_class=Config):
     # ==================================================
 
     db.init_app(app)
-
+    from utils.timeutils import fmt_local
+    app.add_template_filter(lambda dt, fmt="%Y-%m-%d %H:%M": fmt_local(dt, fmt, default="—"), "local_dt")
     Migrate(app, db)
 
     # ==================================================

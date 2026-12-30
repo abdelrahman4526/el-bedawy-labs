@@ -219,7 +219,7 @@ class ClientService:
         user_message,
         bot_reply,
         summary=None,
-        max_history=6,
+        max_history=8,
         platform_id=None,
         page_id=None,
         sender_id=None,

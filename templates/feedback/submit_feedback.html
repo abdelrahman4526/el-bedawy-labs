@@ -1,1 +1,425 @@
-<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقييم الخدمة</title><link rel="stylesheet" href="{{ url_for('static', filename='css/modern_ui.css', v='badiwi-20261210-2') }}"></head><body class="badiwi-public ui-rebuilt"><main class="card" style="max-width:520px;margin:30px auto;padding:24px"><h1>تقييم الخدمة</h1>{% if not_found %}<p>رقم الحجز غير موجود.</p>{% else %}<form id="feedbackForm"><label>الاسم<input class="form-control" name="name" maxlength="50" required></label><label>رقم الهاتف<input class="form-control" name="phone_number" maxlength="50" required></label><label>التقييم العام (1–5)<input class="form-control" name="overall_rating" type="number" min="1" max="5" required></label><label>سهولة الاستخدام (1–5)<input class="form-control" name="ease_of_use" type="number" min="1" max="5" required></label><label>الملاحظات<textarea class="form-control" name="feedback_text" rows="3"></textarea></label><button class="btn btn-primary" type="submit">إرسال</button></form><p id="feedbackStatus" role="status"></p><script>document.getElementById('feedbackForm').onsubmit=async e=>{e.preventDefault();const f=e.target,b=f.querySelector('button'),status=document.getElementById('feedbackStatus');b.disabled=true;try{const data=Object.fromEntries(new FormData(f));data.reference_id={{ reference_id|tojson }};const r=await fetch({{ url_for('feedbacks.submit_feedback')|tojson }},{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const d=await r.json();status.textContent=d.message||d.error||'تعذر الإرسال';if(r.ok&&d.success){f.hidden=true;return;}}catch(e){status.textContent='تعذر الإرسال';}b.disabled=false;};</script>{% endif %}</main></body></html>
+<!DOCTYPE html>
+
+<html lang="ar" dir="rtl">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>
+        تقييم تجربتك — معامل الدكتور بديوي
+    </title>
+
+    <link rel="preconnect"
+          href="https://fonts.googleapis.com">
+
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet">
+
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/feedback.css') }}">
+
+</head>
+
+<body class="fb-public">
+
+    <main class="fb-public-container">
+
+        <div class="fb-public-card" id="feedbackCard">
+
+            <!-- Brand -->
+
+            <header class="fb-brand">
+
+                <div class="fb-brand-logo">
+
+                    <img src="{{ url_for('static', filename='img/badiwi_logo.jpg') }}"
+                         alt="معامل الدكتور بديوي">
+
+                </div>
+
+                <h1>معامل الدكتور بديوي</h1>
+
+                <p>للتحاليل الطبية الكيميائية</p>
+
+            </header>
+
+            <!-- Introduction -->
+
+            <div class="fb-intro" id="cardTitle">
+
+                <div class="fb-intro-icon">
+                    <i data-lucide="message-square-heart"></i>
+                </div>
+
+                <h2>رأيك يهمنا</h2>
+
+                <p>
+                    ساعدنا في تطوير خدماتنا من خلال تقييم تجربتك معنا.
+                </p>
+
+            </div>
+
+            {% if not_found %}
+
+            <div class="fb-not-found">
+
+                <i data-lucide="circle-alert"></i>
+
+                <h3>الحجز غير موجود</h3>
+
+                <p>
+                    لم نتمكن من العثور على بيانات هذا الحجز.
+                    يرجى التأكد من الرابط أو التواصل مع المعمل.
+                </p>
+
+            </div>
+
+            {% else %}
+
+            <form id="feedbackForm" class="fb-public-form">
+
+                <input type="hidden"
+                       name="reference_id"
+                       value="{{ reference_id or '' }}">
+
+                <input type="hidden"
+                       name="name"
+                       value="{{ visit_name or '' }}">
+
+                <input type="hidden"
+                       name="phone_number"
+                       value="{{ visit_phone or '' }}">
+
+                <!-- Customer Information -->
+
+                <div class="fb-visitor-info">
+
+                    <div class="fb-visitor-row">
+
+                        <span>
+                            <i data-lucide="user"></i>
+                            اسم العميل
+                        </span>
+
+                        <strong>
+                            {{ visit_name or '—' }}
+                        </strong>
+
+                    </div>
+
+                    <div class="fb-visitor-row">
+
+                        <span>
+                            <i data-lucide="phone"></i>
+                            رقم الهاتف
+                        </span>
+
+                        <strong dir="ltr">
+                            {{ visit_phone or '—' }}
+                        </strong>
+
+                    </div>
+
+                    <div class="fb-visitor-row">
+
+                        <span>
+                            <i data-lucide="hash"></i>
+                            الرقم المرجعي
+                        </span>
+
+                        <strong dir="ltr">
+                            {{ reference_id or '—' }}
+                        </strong>
+
+                    </div>
+
+                </div>
+
+                <!-- Overall Rating -->
+
+                <fieldset class="fb-field">
+
+                    <legend class="fb-field-label">
+
+                        <i data-lucide="star"></i>
+
+                        كيف تقيّم تجربتك معنا؟
+
+                        <span class="fb-required">*</span>
+
+                    </legend>
+
+                    <div class="fb-star-input">
+
+                        {% for rating in range(5, 0, -1) %}
+
+                        <input type="radio"
+                               name="overall_rating"
+                               id="star{{ rating }}"
+                               value="{{ rating }}"
+                               required>
+
+                        <label for="star{{ rating }}"
+                               aria-label="{{ rating }} من 5"
+                               title="{{ rating }} من 5">
+                            ★
+                        </label>
+
+                        {% endfor %}
+
+                    </div>
+
+                    <div class="fb-scale-labels">
+                        <span>غير راضٍ</span>
+                        <span>ممتاز</span>
+                    </div>
+
+                </fieldset>
+
+                <!-- Ease of Use -->
+
+                <fieldset class="fb-field">
+
+                    <legend class="fb-field-label">
+
+                        <i data-lucide="gauge"></i>
+
+                        ما مدى سهولة استخدام الخدمة؟
+
+                        <span class="fb-required">*</span>
+
+                    </legend>
+
+                    <div class="fb-scale-input">
+
+                        {% for i in range(1, 6) %}
+
+                        <input type="radio"
+                               name="ease_of_use"
+                               id="ease{{ i }}"
+                               value="{{ i }}"
+                               required>
+
+                        <label for="ease{{ i }}">
+                            {{ i }}
+                        </label>
+
+                        {% endfor %}
+
+                    </div>
+
+                    <div class="fb-scale-labels">
+                        <span>صعبة</span>
+                        <span>سهلة جدًا</span>
+                    </div>
+
+                </fieldset>
+
+                <!-- Feedback Message -->
+
+                <div class="fb-field">
+
+                    <label class="fb-field-label"
+                           for="feedbackText">
+
+                        <i data-lucide="message-square"></i>
+
+                        ملاحظاتك واقتراحاتك
+
+                        <small>اختياري</small>
+
+                    </label>
+
+                    <textarea name="feedback_text"
+                              id="feedbackText"
+                              placeholder="شاركنا رأيك أو أي اقتراح يساعدنا على تحسين الخدمة..."></textarea>
+
+                </div>
+
+                <!-- Submit -->
+
+                <button type="submit"
+                        id="submitFeedbackBtn"
+                        class="fb-submit-btn">
+
+                    <i data-lucide="send"></i>
+
+                    إرسال التقييم
+
+                </button>
+
+                <div id="formMsg"
+                     class="fb-form-message"
+                     role="status"
+                     aria-live="polite">
+                </div>
+
+            </form>
+
+            {% endif %}
+
+            <div id="thankYouBox"
+                 class="fb-thank-you"
+                 hidden>
+
+                <div class="fb-success-icon">
+                    <i data-lucide="check"></i>
+                </div>
+
+                <h2>شكرًا لك على تقييمك</h2>
+
+                <p>
+                    تم استلام تقييمك بنجاح.
+                    نقدر وقتك وثقتك بنا، ونسعى دائمًا لتقديم خدمة أفضل.
+                </p>
+
+                <strong>نتمنى لك دوام الصحة والعافية.</strong>
+
+            </div>
+
+            <footer class="fb-public-footer">
+
+                <i data-lucide="shield-check"></i>
+
+                معامل الدكتور بديوي للتحاليل الطبية
+
+            </footer>
+
+        </div>
+
+    </main>
+
+    <script>
+
+        document.addEventListener("DOMContentLoaded", function () {
+
+            function refreshIcons() {
+
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+
+            }
+
+            refreshIcons();
+
+            const form = document.getElementById("feedbackForm");
+
+            if (!form) {
+                return;
+            }
+
+            const btn = document.getElementById("submitFeedbackBtn");
+            const msg = document.getElementById("formMsg");
+
+            function resetButton() {
+
+                btn.disabled = false;
+
+                btn.innerHTML = `
+                    <i data-lucide="send"></i>
+                    إرسال التقييم
+                `;
+
+                refreshIcons();
+
+            }
+
+            form.addEventListener("submit", async function (event) {
+
+                event.preventDefault();
+
+                if (btn.disabled) {
+                    return;
+                }
+
+                if (!form.reportValidity()) {
+                    return;
+                }
+
+                msg.textContent = "";
+                msg.className = "fb-form-message";
+
+                btn.disabled = true;
+
+                btn.innerHTML = `
+                    <i data-lucide="loader-circle"
+                       class="fb-spinner"></i>
+                    جاري إرسال التقييم...
+                `;
+
+                refreshIcons();
+
+                const formData = new FormData(form);
+
+                const payload = Object.fromEntries(
+                    formData.entries()
+                );
+
+                try {
+
+                    const response = await fetch(
+                        "{{ url_for('feedbacks.submit_feedback') }}",
+                        {
+                            method: "POST",
+
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+
+                            body: JSON.stringify(payload)
+                        }
+                    );
+
+                    const data = await response.json()
+                        .catch(() => ({}));
+
+                    if (response.ok && data.success) {
+
+                        form.hidden = true;
+
+                        document.getElementById("cardTitle").hidden = true;
+
+                        document.getElementById("thankYouBox").hidden = false;
+
+                        refreshIcons();
+
+                        return;
+
+                    }
+
+                    msg.textContent =
+                        data.error ||
+                        data.message ||
+                        "تعذر إرسال التقييم، يرجى المحاولة مرة أخرى.";
+
+                    msg.classList.add("fb-message-error");
+
+                    resetButton();
+
+                } catch (error) {
+
+                    msg.textContent =
+                        "تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.";
+
+                    msg.classList.add("fb-message-error");
+
+                    resetButton();
+
+                }
+
+            });
+
+        });
+
+    </script>
+
+</body>
+
+</html>

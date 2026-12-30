@@ -181,8 +181,8 @@ RECENT CONVERSATION
                     "وسيتواصل معك فريقنا في أقرب وقت."
                 ),
                 default=(
-                    "Your complaint has been successfully "
-                    "registered. Our team will contact you soon."
+                    "تم تسجيل شكواك بنجاح ✅\n"
+                    "وسيتواصل معك فريقنا في أقرب وقت."
                 ),
             )
 

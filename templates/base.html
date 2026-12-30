@@ -1,36 +1,65 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
 
   <title>
-    {% block title %}معامل الدكتور بديوي — لوحة التحكم{% endblock %}
+    {% block title %}
+    معامل الدكتور بديوي — لوحة التحكم
+    {% endblock %}
   </title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect"
+        href="https://fonts.googleapis.com">
 
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
 
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
 
-  {# Shared design system: all pages use the same complete foundation. #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/modern_ui.css', v='badiwi-20261210-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='badiwi-20261210-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/test_service.css', v='badiwi-20261210-2') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/gmail_settings.css', v='badiwi-20261210-2') }}">
+  <!-- Shared CSS -->
+
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/modern_ui.css', v='badiwi-20261210-2') }}">
+
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/dashboard.css', v='badiwi-20261210-2') }}">
+
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/test_service.css', v='badiwi-20261210-2') }}">
+
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/gmail_settings.css', v='badiwi-20261210-2') }}">
+
+  <style>
+    #humanHandoverBadge {
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-inline-start: auto; flex-shrink: 0; min-width: 24px;
+      height: 24px; padding: 0 6px; border-radius: 999px;
+      background: #b42318; color: #fff; font-size: 12px;
+      font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+    #humanHandoverBadge[hidden] { display: none !important; }
+  </style>
 
   {% block head %}{% endblock %}
+
 </head>
 
 <body class="badiwi-app ui-rebuilt">
 
 <!-- Mobile Sidebar Toggle -->
 
-<button type="button" class="sidebar-toggle"
+<button type="button"
+        class="sidebar-toggle"
         id="sidebarToggle"
-        aria-label="فتح القائمة" aria-controls="sidebar" aria-expanded="false">
+        aria-label="فتح القائمة"
+        aria-controls="sidebar"
+        aria-expanded="false">
 
   <i data-lucide="menu"></i>
 
@@ -104,6 +133,9 @@
 
       المحادثات الموحدة
 
+      <span id="humanHandoverBadge" hidden aria-live="polite"
+            aria-label="عدد محادثات التدخل البشري"></span>
+
     </a>
 
     <!-- Inquiries -->
@@ -147,6 +179,21 @@
          class="nav-icon"></i>
 
       الشكاوى
+
+    </a>
+
+    <!-- Customer Feedbacks -->
+
+    <a href="{{ url_for('feedbacks.list_feedbacks_page') }}"
+       class="nav-item {% if request.blueprint == 'feedbacks' %}active{% endif %}"
+       {% if request.blueprint == 'feedbacks' %}
+       aria-current="page"
+       {% endif %}>
+
+      <i data-lucide="star"
+         class="nav-icon"></i>
+
+      تقييمات العملاء
 
     </a>
 
@@ -196,14 +243,28 @@
 
     </a>
 
-    <a href="{{ url_for('pages.list_pages') }}" class="nav-item {% if request.blueprint == 'pages' %}active{% endif %}"><i data-lucide="link" class="nav-icon"></i> الصفحات المرتبطة</a>
+    <!-- Pages -->
+
+    <a href="{{ url_for('pages.list_pages') }}"
+       class="nav-item {% if request.blueprint == 'pages' %}active{% endif %}">
+
+      <i data-lucide="link"
+         class="nav-icon"></i>
+
+      الصفحات المرتبطة
+
+    </a>
+
     <!-- Gmail Settings -->
 
     <a href="{{ url_for('gmail_auth.settings_page') }}"
        class="nav-item {% if request.blueprint == 'gmail_auth' %}active{% endif %}"
-       {% if request.blueprint == 'gmail_auth' %}aria-current="page"{% endif %}>
+       {% if request.blueprint == 'gmail_auth' %}
+       aria-current="page"
+       {% endif %}>
 
-      <i data-lucide="mail" class="nav-icon"></i>
+      <i data-lucide="mail"
+         class="nav-icon"></i>
 
       إعدادات البريد الإلكتروني
 
@@ -467,6 +528,7 @@
   function openSidebar() {
 
     sidebar.classList.add('open');
+
     sidebarToggle.setAttribute('aria-expanded', 'true');
 
     sidebarOverlay.classList.add('open');
@@ -476,6 +538,7 @@
   function closeSidebar() {
 
     sidebar.classList.remove('open');
+
     sidebarToggle.setAttribute('aria-expanded', 'false');
 
     sidebarOverlay.classList.remove('open');
@@ -494,7 +557,17 @@
 
   }
 
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeSidebar(); closeDeleteModal(); } });
+  document.addEventListener('keydown', event => {
+
+    if (event.key === 'Escape') {
+
+      closeSidebar();
+
+      closeDeleteModal();
+
+    }
+
+  });
 
   // Delete Modal
 
@@ -584,7 +657,46 @@
 
 </script>
 
+<script>
+(() => {
+  const badge = document.getElementById('humanHandoverBadge');
+  if (!badge) return;
+  const endpoint = {{ url_for('omnichannel.conversations', mode='human', page=1)|tojson }};
+  let busy = false;
+  async function refreshHumanCount() {
+    if (busy || document.hidden) return;
+    busy = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(endpoint, {
+        credentials: 'same-origin', cache: 'no-store',
+        headers: { Accept: 'application/json' }, signal: controller.signal
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+      const count = data.total;
+      if (!Number.isSafeInteger(count) || count < 0) throw new Error('Invalid count');
+      badge.textContent = String(count);
+      badge.setAttribute('aria-label', 'محادثات التدخل البشري: ' + count);
+      badge.title = 'محادثات التدخل البشري: ' + count;
+      badge.hidden = count === 0;
+    } catch (error) {
+      if (!badge.hidden) badge.title = 'آخر عدد معروف — تعذر التحديث';
+      console.warn('[Handover badge] Unable to refresh count', error);
+    } finally {
+      clearTimeout(timeout);
+      busy = false;
+    }
+  }
+  refreshHumanCount();
+  setInterval(refreshHumanCount, 4000);
+  document.addEventListener('visibilitychange', refreshHumanCount);
+})();
+</script>
+
 {% block scripts %}{% endblock %}
 
 </body>
+
 </html>

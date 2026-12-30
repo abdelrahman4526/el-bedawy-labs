@@ -91,25 +91,37 @@ def get_target_laboratory():
 
 
 def read_excel_rows(excel_path: str):
-    """
-    بيقرأ الشيت وبيرجع list of dicts: [{"type":..., "name":..., "price":...}, ...]
-    """
-    wb = openpyxl.load_workbook(excel_path, data_only=True)
-    ws = wb.active
+    """Read test names and prices from the updated price list."""
+    import math
 
-    rows = []
-    for row in ws.iter_rows(min_row=2, values_only=True):
-        row_type, name, price = row[0], row[1], row[2]
-        if not name or str(name).strip() == "":
-            continue
-        rows.append(
-            {
-                "type": (row_type or "").strip() if isinstance(row_type, str) else row_type,
-                "name": str(name).strip(),
-                "price": float(price) if price not in (None, "") else 0.0,
-            }
-        )
-    return rows
+    wb = openpyxl.load_workbook(excel_path, data_only=True, read_only=True)
+    try:
+        ws = wb["Price List"] if "Price List" in wb.sheetnames else wb.active
+        header = next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())
+        columns = {str(value).strip(): i for i, value in enumerate(header) if value is not None}
+        name_col = columns.get("List Code / Test Name", columns.get("Test Name"))
+        price_col = columns.get("Price (EGP)", columns.get("Price"))
+        if name_col is None or price_col is None:
+            raise ValueError(f"Unexpected Excel headers: {header}")
+
+        rows = []
+        for row_number, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+            name = row[name_col]
+            if name is None or not str(name).strip():
+                continue
+            raw_price = row[price_col]
+            try:
+                if isinstance(raw_price, bool):
+                    raise ValueError("Boolean price")
+                price = float(raw_price)
+                if not math.isfinite(price) or price < 0:
+                    raise ValueError("Invalid price")
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Invalid price at Excel row {row_number}: {name!r}, {raw_price!r}") from exc
+            rows.append({"type": "", "name": str(name).strip(), "price": price})
+        return rows
+    finally:
+        wb.close()
 
 
 def already_exists(name: str) -> bool:

@@ -13,3 +13,4 @@ class DirectResponse(BaseModel):
     internal_reasoning: str = Field(
         description="Internal reasoning used to determine the response."
     )
+    

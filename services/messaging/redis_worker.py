@@ -318,6 +318,9 @@ def build_agent_text(entries: list[dict]) -> str:
                 tests = ", ".join(image.get("tests", []))
                 lines.append(f"[Image #{image_no} - OCR Extracted Tests]: {tests}")
 
+            elif status == "result_receipt":
+                lines.append(f"[Image #{image_no} - Laboratory result collection receipt]")
+
             elif status == "pending":
                 lines.append(f"[Image #{image_no} - Prescription detected but unclear]")
 
@@ -410,6 +413,10 @@ def process_conversation(
 
             handler = get_handler(platform_id, page)
 
+            has_result_receipt = any(
+                (entry.get("image") or {}).get("status") == "result_receipt"
+                for entry in entries
+            )
             combined_text = build_agent_text(entries)
             logger.info("[DEBUG agent_text]\n%s", combined_text)
 
@@ -435,6 +442,8 @@ def process_conversation(
                 ocr_usage=None,
                 laboratory_id=page.laboratory_id,
                 include_handover=True,
+                image_count=sum(1 for entry in entries if entry.get("image")),
+                forced_intent="labresults" if has_result_receipt else None,
             )
 
             _require_ownership(r, conversation_key, owner_token, heartbeat_script)
@@ -480,6 +489,34 @@ def process_conversation(
                         db.session.rollback()
                         logger.exception("[WORKER] Could not save handover exchange")
                 logger.info("[WORKER] Human handover enabled | conversation=%s", conversation_key)
+
+                # Notify staff only after the automatic handover is persisted.
+                # A notification failure must not undo the handover.
+                try:
+                    from notification_center import send_human_handover_email
+
+                    client = client_service.get_client(refresh=True)
+                    phone = (client.phone_number or "") if client else ""
+                    logger.info(
+                        "[WORKER] Sending human handover email | conversation=%s",
+                        conversation_key,
+                    )
+                    notified = send_human_handover_email(
+                        reason="تحويل تلقائي من المساعد",
+                        sender_id=sender_id,
+                        platform_name=incoming.platform_name or str(platform_id),
+                        sender_phone=phone,
+                        user_message=combined_text,
+                    )
+                    if notified:
+                        logger.info("[WORKER] Human handover email sent | conversation=%s", conversation_key)
+                    else:
+                        db.session.rollback()
+                        logger.error("[WORKER] Human handover email failed | conversation=%s", conversation_key)
+                except Exception:
+                    db.session.rollback()
+                    logger.exception("[WORKER] Human handover email exception | conversation=%s", conversation_key)
+
             else:
                 _send_reply(handler, sender_id, reply, pdf_bytes, visit_reference,
                             platform_id=platform_id, page_id=page_id)

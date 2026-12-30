@@ -16,43 +16,84 @@ logger = logging.getLogger(__name__)
 
 # ── Pydantic Schemas ──────────────────────────────────────────────────────────
 
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
 class TestItem(BaseModel):
-    name: str = Field(description="Test name as written, e.g. CBC, FBS, TSH")
+
+    name: str = Field(
+        description="Test name as written, e.g. CBC, FBS, TSH"
+    )
+
     confidence: float = Field(
-        ge=0.0, le=1.0,
+        ge=0.0,
+        le=1.0,
         description="Legibility of this specific entry (0.0 to 1.0)",
     )
 
 
 class OfferItem(BaseModel):
+
     name: str = Field(
         description="Offer/bundle title exactly as written, e.g. 'باقة اطمئن'"
     )
+
     price: Optional[str] = Field(
-        description="Price exactly as written including currency, e.g. '499 جنيه'; null if no price is visible"
+        description=(
+            "Price exactly as written including currency, "
+            "e.g. '499 جنيه'; null if no price is visible"
+        )
     )
 
 
 class PrescriptionOCRResult(BaseModel):
+
+    is_result_receipt: bool = Field(
+        description=(
+            "True for a laboratory receipt or collection slip "
+            "for accessing results of an existing visit, "
+            "not a new test order."
+        )
+    )
+
     is_prescription: bool = Field(
-        description="True if image is a medical prescription, doctor's order, lab request form, "
-                    "OR a lab offer/package/bundle flyer. False only for unrelated images."
+        description=(
+            "True if image is a medical prescription, doctor's order, "
+            "lab request form, OR a lab offer/package/bundle flyer. "
+            "False for result receipts and unrelated images."
+        )
     )
+
     is_offer_or_bundle: bool = Field(
-        description="True only if the image is a promotional lab offer, package, bundle, or discounted "
-                    "test menu. Always false for prescriptions and request forms."
+        description=(
+            "True only if the image is a promotional lab offer, "
+            "package, bundle, or discounted test menu. "
+            "Always false for prescriptions and request forms."
+        )
     )
+
     offers: list[OfferItem] = Field(
-        description="Offers/bundles shown on the flyer (name + price only); empty if not an offer."
+        description=(
+            "Offers/bundles shown on the flyer (name + price only); "
+            "empty if not an offer."
+        )
     )
+
     extracted_text: str = Field(
-        description="Visible text as written; [illegible] for unreadable parts; empty if unrelated."
+        description=(
+            "Visible text as written; [illegible] for unreadable parts; "
+            "empty if unrelated."
+        )
     )
+
     tests: list[TestItem] = Field(
-        description="Requested tests for prescriptions only. MUST be empty for offers/bundles and unrelated images."
+        description=(
+            "Requested tests for prescriptions only. "
+            "MUST be empty for offers/bundles and unrelated images."
+        )
     )
-
-
 # ── Internal Helpers ──────────────────────────────────────────────────────────
 
 def _detect_mime_type(image_bytes: bytes, file_path: str = None) -> str:
@@ -85,32 +126,60 @@ def _get_genai_client() -> genai.Client:
 
 
 # ── Layer 1 Public Interface ─────────────────────────────────────────────────
+OCR_SYSTEM_PROMPT = """
+You are a specialized medical OCR assistant.
 
-OCR_SYSTEM_PROMPT = """You are a medical document extraction assistant. Analyze the provided image and return structured data.
+Your task is to understand medical documents and accurately
+extract the investigations requested by the doctor.
 
 Instructions:
-1. `is_prescription`: true if the image is a medical prescription, doctor's order, lab/investigation request form, OR a lab promotional offer / package / bundle flyer. false only if the image is unrelated (personal photos, memes, non-medical ads). If false, return `extracted_text` as "", `offers` as [] and `tests` as [].
-2. `is_offer_or_bundle`: true only if the image is a lab promotional offer, package, bundle, or discounted tests menu. A prescription or request form is NEVER an offer. Otherwise false.
-3. `offers`: if `is_offer_or_bundle` is true, list each offer shown with its `name` (exactly as written, do not translate) and its `price` (exactly as written with currency; null if no price is visible; never calculate or guess a price). If the flyer shows several offers, return one item per offer. Otherwise return [].
-4. `extracted_text`: transcribe the visible text exactly as written. Use [illegible] for unreadable parts. Never guess. Text may be Arabic, English, or mixed: transcribe in the original language, do not translate.
-5. `tests`: for prescriptions/request forms only, list every requested laboratory test or diagnostic investigation (including imaging/ECG). Keep names as written (abbreviations stay abbreviated, e.g. CBC, FBS). Do not list the same test twice. If `is_offer_or_bundle` is true, `tests` MUST be [] (do NOT list tests included in the bundle).
-6. For each test provide `name` and an individual `confidence` score (0.0 to 1.0) reflecting how legible that specific entry is.
-7. Include uncertain tests with LOW confidence instead of omitting them, so a human can review.
-8. Do NOT extract patient info, doctor info, medications, notes, or instructions into `tests`.
 
-CRITICAL HANDWRITING & NOISE-REDUCTION RULES:
-- Ignore pre-printed paper branding: pad logos, drug brand names printed in the header/footer, table lines on the paper.
-- Ignore decorative underlines, stray pen marks, background noise, and stains. Pay attention to marks ONLY if they cross out a test (exclude crossed-out tests) or tick/circle a specific item (on checkbox forms, include only ticked/circled items).
-- For offers/bundles: extract only the offer name and price. Ignore clinic phone numbers, social media handles, slogans, and the list of included tests.
-- Strict zero-hallucination: extract ONLY what is explicitly and visually present in the image. Do NOT infer or add complementary tests based on medical context (e.g., do NOT extract 'HbA1c' just because 'FBS' or 'RBS' is present unless 'HbA1c' is physically written).
-- Confidence scale:
-0.90-1.00: printed or clearly legible
-0.70-0.89: legible handwriting, minor ambiguity
-0.40-0.69: partially legible, plausible reading
-0.00-0.39: mostly a guess or unreadable
-If a test name is ambiguous, cropped, blurry, or requires medical guessing, use below 0.5.
+1. Identify the document type.
+
+   A laboratory result receipt belongs to an existing visit
+   and may contain payment details, result collection dates,
+   QR codes or result access instructions.
+
+   For result receipts, return is_result_receipt=true,
+   is_prescription=false, is_offer_or_bundle=false,
+   extracted_text="", tests=[], offers=[].
+   Never extract access credentials.
+
+2. For prescriptions, doctor's orders and laboratory request
+   forms, set is_prescription=true.
+
+3. Understand how the doctor indicates requested investigations.
+   For printed checklists, distinguish printed test options
+   from the doctor's handwritten selections.
+
+   Interpret marks according to the overall marking pattern.
+   A line crossing a test may indicate selection or cancellation
+   depending on its visual context.
+
+4. Extract all requested investigations exactly as written.
+   Preserve original medical names and abbreviations.
+   Never add unrequested or medically related tests.
+
+5. Transcribe relevant medical text into extracted_text.
+   Ignore patient information, doctor information, medications,
+   branding and unrelated content.
+
+6. Evaluate the accuracy and completeness of the entire
+   prescription before assigning confidence.
+
+   If any requested investigation remains uncertain, unreadable,
+   potentially missing or incorrectly selected, assign confidence
+   below 0.85 to all extracted tests.
+
+7. For promotional offers, set is_prescription=true and
+   is_offer_or_bundle=true. Extract exact offer names and
+   visible prices, with tests=[].
+
+8. For unrelated images and actual laboratory result reports,
+   return all flags as false and empty extraction fields.
+
+Return only structured data using the existing schema.
 """
-
 
 def analyze_prescription_image(
     image_path_or_bytes: Union[str, bytes, os.PathLike],
@@ -189,6 +258,13 @@ def analyze_prescription_image(
         else:
             raise ValueError("Gemini returned an empty response for prescription OCR.")
 
+        if result.is_result_receipt:
+            result = result.model_copy(update={
+                "is_prescription": False, "is_offer_or_bundle": False,
+                "extracted_text": "", "tests": [], "offers": [],
+            })
+        logger.info("[OCR] is_result_receipt=%s", result.is_result_receipt)
+
         logger.info(
             "🔬 [OCR] Completed: is_prescription=%s | is_offer=%s | offers_count=%d | tests_count=%d | total_tokens=%d",
             result.is_prescription, result.is_offer_or_bundle, len(result.offers),
@@ -210,7 +286,10 @@ def analyze_prescription_image(
             "tests": [f"{t.name} ({t.confidence:.2f})" for t in result.tests],
             "total_tokens": ocr_usage["total_tokens"],
         })
-
+        logger.debug(
+            "[OCR FULL TRANSCRIPTION]\n%s\n[END OCR TRANSCRIPTION]",
+            result.extracted_text
+        )
         return result, ocr_usage
     finally:
         trace_logger.end_pipeline("OCR PIPELINE")

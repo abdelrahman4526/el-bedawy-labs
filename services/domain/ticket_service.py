@@ -332,6 +332,7 @@ def generate_booking_pdf(
     reference_id: str,
     time: str,
     address: str,
+    age: str | None = None,
 ) -> bytes:
     """Generates a styled A4 PDF confirmation ticket for a patient lab booking."""
     font = _register_font()
@@ -357,6 +358,9 @@ def generate_booking_pdf(
         ("Address", "العنوان", address),
         ("Time", "الوقت", time),
     ]
+
+    if age:
+        fields.insert(1, ("Patient Age", "سن المريض", age))
 
     title_bar, reference_badge = _build_title_and_reference(usable_w, reference_id, font)
 
@@ -386,12 +390,13 @@ def generate_booking_img(
     time: str,
     address: str,
     dpi: int = 200,
+    age: str | None = None,
 ) -> bytes:
     """Generates the booking card directly as a PNG image byte string."""
     try:
         pdf_bytes = generate_booking_pdf(
             name=name, phone=phone, date=date, details=details,
-            reference_id=reference_id, time=time, address=address,
+            reference_id=reference_id, time=time, address=address, age=age,
         )
 
         with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:

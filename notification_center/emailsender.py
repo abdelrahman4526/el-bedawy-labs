@@ -18,7 +18,7 @@ from googleapiclient.discovery import build
 
 from notification_center.exceptions import LabSystemException
 from services.domain.tenant_service import TenantService
-
+from models.models import db
 load_dotenv() 
 
 logger = logging.getLogger(__name__)
@@ -100,7 +100,7 @@ class EmailClient:
             logger.error("[NotificationCenter] Missing email credentials or receivers in environment.")
             return False
 
-        machine_identifier = os.environ.get("SERVER_IDENTIFIER", "elbedawy-labs-agent")
+        machine_identifier = os.environ.get("SERVER_IDENTIFIER", "daman-labs-agent")
         final_body = f"[{machine_identifier}]\n\n{body}"
 
         try:
@@ -248,7 +248,7 @@ def send_visit_confirmation_email(
                 # Update saved settings with refreshed token if necessary
                 if hasattr(settings, 'gmail_token_json'):
                     settings.gmail_token_json = creds.to_json()
-                    # db.session.commit() # Save if DB model
+                    db.session.commit() # Save if DB model
             except RefreshError as refresh_err:
                 logger.error("[NotificationCenter] Refresh token expired/revoked: %s", refresh_err)
                 send_production_alert(
@@ -333,6 +333,7 @@ def send_pending_prescription_email(
                 creds.refresh(Request())
                 if hasattr(settings, 'gmail_token_json'):
                     settings.gmail_token_json = creds.to_json()
+                    db.session.commit()  # Save if DB model
             except RefreshError as refresh_err:
                 logger.error("[NotificationCenter] Refresh token expired/revoked: %s", refresh_err)
                 send_production_alert(
@@ -371,3 +372,109 @@ def send_pending_prescription_email(
             level="ERROR"
         )
         return False
+
+
+_HANDOVER_REASON_LABELS = {
+    "user_requested_human": "طلب العميل التحدث مع موظف",
+    "lab_results_inquiry": "استفسار عن نتيجة تحليل",
+    "region_guard_escalated": "تعذّر تحديد المدينة تلقائياً",
+    "llm_escalated_direct": "تحويل تلقائي من المساعد (عام)",
+    "llm_escalated_inquiry": "تحويل تلقائي من المساعد (استفسار)",
+    "llm_escalated_booking": "تحويل تلقائي من المساعد (حجز)",
+}
+
+
+def _send_tenant_gmail(subject: str, email_body: str, context: dict, log_label: str) -> bool:
+    """Shared Gmail API sender using default_tenant OAuth credentials."""
+    from email.message import EmailMessage
+
+    try:
+        settings = TenantService.get_tenant_settings("default_tenant")
+        if not settings or not settings.notification_email or not settings.gmail_token_json:
+            logger.error("[NotificationCenter] Missing settings, email, or token for %s.", log_label)
+            return False
+
+        recipients = [r.strip() for r in settings.notification_email.split(",") if r.strip()]
+        if not recipients:
+            return False
+
+        scopes = ["https://www.googleapis.com/auth/gmail.send"]
+        token_info = json.loads(settings.gmail_token_json)
+        creds = Credentials.from_authorized_user_info(token_info, scopes)
+
+        if creds and creds.expired and creds.refresh_token:
+            try:
+                creds.refresh(Request())
+                if hasattr(settings, "gmail_token_json"):
+                    settings.gmail_token_json = creds.to_json()
+                    db.session.commit()
+            except RefreshError as refresh_err:
+                logger.error("[NotificationCenter] Refresh token expired/revoked (%s): %s", log_label, refresh_err)
+                send_production_alert(
+                    subject=f"Gmail OAuth Refresh Token Failure ({log_label})",
+                    body_or_error=refresh_err,
+                    context={**context, "recipients": recipients},
+                    level="ERROR",
+                )
+                return False
+
+        gmail_service = build("gmail", "v1", credentials=creds)
+        for recipient in recipients:
+            msg = EmailMessage()
+            msg["To"] = recipient
+            msg["Subject"] = subject
+            msg.set_content(email_body, subtype="plain", charset="utf-8")
+            raw_message = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
+            gmail_service.users().messages().send(
+                userId="me",
+                body={"raw": raw_message},
+            ).execute()
+
+        logger.info("[NotificationCenter] %s email sent to %s", log_label, recipients)
+        return True
+
+    except Exception as e:
+        logger.exception("[NotificationCenter] Failed to send %s notification: %s", log_label, e)
+        send_production_alert(
+            subject=f"{log_label} Notification Delivery Failure",
+            body_or_error=e,
+            context=context,
+            level="ERROR",
+        )
+        return False
+
+
+def send_human_handover_email(
+    reason: str,
+    sender_id: str,
+    platform_name: str = "",
+    sender_name: str = "",
+    sender_phone: str = "",
+    city_name: str = "",
+    user_message: str = "",
+) -> bool:
+    """Send a Gmail alert when a conversation is automatically handed over to human staff."""
+    reason_ar = _HANDOVER_REASON_LABELS.get(reason, reason or "تحويل تلقائي")
+    customer_label = sender_name or sender_phone or sender_id or "عميل"
+    snippet = (user_message or "").strip()[:300] or "-"
+
+    subject = f"🔔 تحويل محادثة لخدمة العملاء – {reason_ar}"
+    email_body = (
+        f"تم تحويل محادثة تلقائياً إلى فريق خدمة العملاء (تحكم بشري)\n\n"
+        f"السبب: {reason_ar} ({reason})\n"
+        f"العميل: {customer_label}\n"
+        f"رقم الهاتف: {sender_phone or 'غير متاح'}\n"
+        f"القناة: {platform_name or 'غير محددة'}\n"
+       
+        f"معرّف العميل: {sender_id}\n\n"
+        f"آخر رسالة من العميل:\n"
+        f"{snippet}\n\n"
+        f"يرجى فتح صندوق المحادثات (Omnichannel Inbox) للرد على العميل.\n"
+    )
+    return _send_tenant_gmail(
+        subject=subject,
+        email_body=email_body,
+        context={"reason": reason, "sender_id": sender_id, "platform": platform_name},
+        log_label="Human Handover",
+    )
+    

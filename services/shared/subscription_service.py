@@ -229,6 +229,27 @@ class SubscriptionService:
                 logger.exception("[SubscriptionService.consume] Failed to send alert")
             return False
 
+    @staticmethod
+    def record_cost(subscription, cost: float) -> bool:
+        """Record model cost independently of message quota."""
+        import math
+        try:
+            cost = float(cost)
+            if not subscription or not math.isfinite(cost) or cost < 0:
+                return False
+            if cost == 0:
+                return True
+            rows = Subscription.query.filter_by(id=subscription.id).update({
+                Subscription.estimated_cost: func.coalesce(Subscription.estimated_cost, 0.0) + cost,
+                Subscription.updated_at: datetime.now(timezone.utc),
+            }, synchronize_session=False)
+            db.session.commit()
+            return rows == 1
+        except Exception:
+            db.session.rollback()
+            logger.exception("[BILLING] Cost recording failed")
+            return False
+
     # ==========================================================
     # Status / Alerts
     # ==========================================================

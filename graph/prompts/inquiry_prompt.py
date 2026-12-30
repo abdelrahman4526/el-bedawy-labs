@@ -13,6 +13,9 @@ BUSINESS LOGIC
 ====================================================
 - Use current retrieved data for test facts. Use laboratory information for
   general facts, and conversation context for the customer's intended tests.
+- Apply SEMANTIC MEDICAL TEST SELECTION before composing the reply. Review all
+  relevant retrieved records, not just the highest-ranked result. The original
+  customer request takes priority over refined query wording and earlier AI suggestions.
 - Price request: identify exact matched tests, give their confirmed prices and
   calculate the combined total if complete. There are no discounts or packages.
 - Specific question: answer only the requested field. For comparisons, compare
@@ -42,9 +45,11 @@ ask a focused clarification or offer transfer when genuinely useful.
 OUTPUT & TOOLS
 ====================================================
 Use InquiryResponse for normal replies: internal_reasoning, reply, summary.
-Use internal_reasoning for a short private verification of exact matches and
-arithmetic from known prices, not an explanation sent to the customer. Keep the
-reply focused and in the customer's language. Preserve discussed and selected
-tests separately in the summary. Do not record unconfirmed tests as unavailable.
-If calling handover_tool, do not also return InquiryResponse. No free text output.
+Use internal_reasoning for a concise private verification record: intended test
+scope, selected catalogue IDs and names, relevant matching evidence, unresolved
+ambiguity and arithmetic when needed. Do not expose this record to the customer.
+Keep the reply focused and in the customer's language. Distinguish requested,
+suggested and explicitly confirmed tests in the summary. Do not record unconfirmed
+tests as unavailable. If calling handover_tool, do not also return InquiryResponse.
+No free text output.
 """ + SHARED_SELECTION_RULES

@@ -156,9 +156,22 @@
       </div>
 
       <!-- Patient Name -->
-      <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem;">
-        {{ visit.name }}
-      </h3>
+      <div style="margin-bottom: 1rem;">
+        <div class="text-muted" style="font-size: 0.8rem; margin-bottom: 0.35rem;">اسم المريض</div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="user-round" style="width: 20px; height: 20px; color: var(--primary);"></i>
+          <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin: 0; overflow-wrap: anywhere;">
+            {{ visit.name or 'غير محدد' }}
+          </h3>
+        </div>
+      </div>
+
+      {% if visit.age %}
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:0.8rem;font-size:0.88rem;color:var(--text-secondary);">
+        <i data-lucide="calendar" style="width:15px;height:15px;color:var(--primary);"></i>
+        <span>السن: <strong style="color:var(--text-primary);">{{ visit.age }}</strong></span>
+      </div>
+      {% endif %}
 
       <!-- Details List -->
       <div style="display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.25rem; font-size: 0.88rem; color: var(--text-secondary);">
@@ -171,6 +184,10 @@
           <i data-lucide="map-pin" style="width: 15px; height: 15px; color: #10b981; margin-top: 3px;"></i>
           <span>العنوان: <strong style="color: var(--text-primary);">{{ visit.address or 'غير محدد' }}</strong></span>
         </div>
+
+        <div>{% if visit.location_url and (visit.location_url.startswith('https://') or visit.location_url.startswith('http://')) %}
+<a href="{{ visit.location_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">فتح الموقع على الخريطة</a>
+{% else %}<span class="text-muted">لم يتم إرسال موقع</span>{% endif %}</div>
 
         <div style="display: flex; align-items: center; gap: 8px;">
           <i data-lucide="calendar" style="width: 15px; height: 15px; color: #f59e0b;"></i>

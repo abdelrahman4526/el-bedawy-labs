@@ -25,7 +25,7 @@ services:
     container_name: elbedawy-qdrant
     restart: always
     ports:
-      - "6333:6333"
+      - "6553:6333"
     volumes:
       - qdrantdata:/qdrant/storage
     networks:
@@ -36,7 +36,7 @@ services:
     container_name: elbedawy-labs-agent
     restart: always
     ports:
-      - "127.0.0.1:6152:4500"      
+      - "6166:4500"      
     env_file:
       - .env
     volumes:
@@ -55,22 +55,23 @@ services:
       - internal
 
   waha1:
-    image: devlikeapro/waha
+    image: devlikeapro/waha:latest-2026.11.1
     container_name: elbedawy-waha1
     restart: always
     shm_size: '2gb'
     ports:
-      - "3014:3000"     
+      - "3083:3000"     
     environment:
       - WAHA_DASHBOARD_USERNAME=${WAHA_DASHBOARD_USERNAME}
       - WAHA_DASHBOARD_PASSWORD=${WAHA_DASHBOARD_PASSWORD}
-      - WAHA_LOG_LEVEL=warn
       - WAHA_API_KEY=${WAHA_API_KEY}
       - WH_URL=http://web:4500/webhook/waha
       - WH_EVENTS=message.upsert,message.any
       - WAHA_SESSION_STORE=FILE
       - WAHA_SESSIONS_DIR=/app/.sessions
-      - WHATSAPP_DEFAULT_ENGINE=WEBJS
+      - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      - WAHA_NOWEB_WA_VERSION=auto-web
+      - WAHA_AUTO_START_DELAY_SECONDS=2
       - PUPPETEER_ARGS=--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-zygote,--disable-extensions
       - WAHA_SESSION_CONFIG_IGNORE_STATUS=true
       - WAHA_SESSION_CONFIG_IGNORE_BROADCAST=true
@@ -85,13 +86,47 @@ services:
     networks:
       - internal
 
+  waha2:
+    image: devlikeapro/waha:latest-2026.11.1
+    container_name: elbedawy-waha2
+    restart: always
+    shm_size: '2gb'
+    ports:
+      - "3084:3000"     
+    environment:
+      - WAHA_DASHBOARD_USERNAME=${WAHA_DASHBOARD_USERNAME}
+      - WAHA_DASHBOARD_PASSWORD=${WAHA_DASHBOARD_PASSWORD}
+      - WAHA_API_KEY=${WAHA_API_KEY}
+      - WH_URL=http://web:4500/webhook/waha
+      - WH_EVENTS=message.upsert,message.any
+      - WAHA_SESSION_STORE=FILE
+      - WAHA_SESSIONS_DIR=/app/.sessions
+      - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      - WAHA_NOWEB_WA_VERSION=auto-web
+      - WAHA_AUTO_START_DELAY_SECONDS=2
+      - PUPPETEER_ARGS=--no-sandbox,--disable-setuid-sandbox,--disable-dev-shm-usage,--disable-gpu,--no-zygote,--disable-extensions
+      - WAHA_SESSION_CONFIG_IGNORE_STATUS=true
+      - WAHA_SESSION_CONFIG_IGNORE_BROADCAST=true
+      - WAHA_BASE_URL=http://waha2:3000
+    volumes:
+      - ./waha_sessions2:/app/.sessions
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+    networks:
+      - internal
+
+
+
+
   redis:
     image: redis:7-alpine
     container_name: elbedawy-redis
     restart: always
     command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "6379:6379"
+    
     volumes:
       - redisdata:/data
     networks:

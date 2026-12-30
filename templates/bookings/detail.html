@@ -2,115 +2,31 @@
 {% block title %}تفاصيل الحجز{% endblock %}
 {% block topbar_title %}تفاصيل الحجز{% endblock %}
 {% block topbar_sub %}{{ visit.name }} — #{{ visit.reference_id }}{% endblock %}
-
 {% block topbar_actions %}
-  <a href="{{ url_for('bookings.edit_booking', booking_id=visit.id) }}" class="btn btn-ghost">تعديل</a>
-  <form method="POST" action="{{ url_for('bookings.delete_booking', booking_id=visit.id) }}"
-        onsubmit="return confirm('هل أنت متأكد؟')" style="display:inline;">
-    <button type="submit" class="btn btn-danger">حذف</button>
-  </form>
+<a href="{{ url_for('bookings.edit_booking', booking_id=visit.id) }}" class="btn btn-ghost">تعديل</a>
+<form method="POST" action="{{ url_for('bookings.delete_booking', booking_id=visit.id) }}" onsubmit="return confirm('هل أنت متأكد؟')" style="display:inline;"><button type="submit" class="btn btn-danger">حذف</button></form>
 {% endblock %}
-
 {% block content %}
-
 <div class="adaptive-detail-grid" style="display:grid;grid-template-columns:1fr 320px;gap:1.5rem;align-items:start;">
-
-  <!-- Main info card -->
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">بيانات الحجز</span>
-      <code style="background:rgba(212,154,42,.1);color:#87580b;padding:.25rem .75rem;border-radius:6px;font-size:.9rem;">
-        #{{ visit.reference_id }}
-      </code>
-    </div>
-    <div style="padding:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
-
-      <div>
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">الاسم</div>
-        <div style="font-weight:600;font-size:1.05rem;">{{ visit.name }}</div>
-      </div>
-
-      <div>
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">رقم الهاتف</div>
-        <div style="font-weight:600;">{{ visit.phone_number }}</div>
-      </div>
-
-      <div>
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">تاريخ الحجز</div>
-        <div>{{ visit.date or '—' }}</div>
-      </div>
-
-      <div>
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">الفرع</div>
-        <div>{{ visit.branch.address if visit.branch else 'غير محدد' }}</div>
-      </div>
-
-      <div>
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">المصدر</div>
-        <div>{{ visit.comes_from or '—' }}</div>
-      </div>
-      <div>
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">وقت الحجز</div>
-        <div>{{ visit.time or '—' }}</div>
-      </div>
-
-      <div>
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">وقت التسجيل</div>
-        <div>{{ visit.booking_time.strftime('%Y-%m-%d %H:%M') if visit.booking_time else '—' }}</div>
-      </div>
-
-      {% if visit.details %}
-      <div style="grid-column:1/-1;">
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">تفاصيل إضافية</div>
-        <div style="
-          background:var(--bg-main);
-          border:1px solid var(--border);
-          border-radius:8px;
-          padding:1rem;
-          line-height:1.7;
-        ">{{ visit.details }}</div>
-      </div>
-      {% endif %}
-
-    </div>
-  </div>
-
-  <!-- Status card -->
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">الحالة</span>
-    </div>
-    <div style="padding:1.5rem;">
-      
-
-      <form method="POST" action="{{ url_for('bookings.update_booking_status', booking_id=visit.id) }}">
-        <div class="form-group">
-          <label>تغيير الحالة يدويًا</label>
-          <select name="status" class="form-control status-select status-{{ (visit.status.value if visit.status else "Unknown") | lower | replace(' ', '-') }}">
-            {% for s in all_statuses %}
-              <option value="{{ s.value }}" {% if visit.status == s %}selected{% endif %}>
-                {{ s.value }}
-              </option>
-            {% endfor %}
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:.5rem;">تحديث الحالة</button>
-      </form>
-
-      <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid var(--border);">
-        <div class="text-muted" style="font-size:.8rem;margin-bottom:.5rem;">الحالة الحالية</div>
-        <span class="pill pill-{{ (visit.status.value if visit.status else "Unknown") | lower | replace(' ', '-') }}" style="font-size:.95rem;padding:.4rem 1rem;">
-          {{ (visit.status.value if visit.status else "Unknown") }}
-        </span>
-      </div>
-
-    </div>
-  </div>
-
-</div>
-
-<div style="margin-top:1rem;">
-  <a href="{{ url_for('bookings.list_bookings') }}" class="btn btn-ghost">← رجوع للقائمة</a>
-</div>
-
-{% endblock %}
+<div class="card"><div class="card-header"><span class="card-title">بيانات الحجز</span><code>#{{ visit.reference_id }}</code></div>
+<div style="padding:1.5rem;display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">الاسم</div><div>{{ visit.name }}</div></div>
+{% if visit.age %}
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">سن المريض</div><div style="font-weight:600;">{{ visit.age }}</div></div>
+{% endif %}
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">رقم الهاتف</div><div>{{ visit.phone_number }}</div></div>
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">تاريخ الحجز</div><div>{{ visit.date or '—' }}</div></div>
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">الفرع</div><div>{{ visit.branch.address if visit.branch else 'غير محدد' }}</div></div>
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">المصدر</div><div>{{ visit.comes_from or '—' }}</div></div>
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">وقت الحجز</div><div>{{ visit.time or '—' }}</div></div>
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">وقت التسجيل</div><div>{{ visit.booking_time.strftime('%Y-%m-%d %H:%M') if visit.booking_time else '—' }}</div></div>
+<div><div class="text-muted" style="font-size:.8rem;margin-bottom:.35rem;">العنوان</div><div>{{ visit.address or '—' }}</div></div>
+<div style="grid-column:1/-1;"><div class="text-muted">الموقع</div>{% if visit.location_url and (visit.location_url.startswith('https://') or visit.location_url.startswith('http://')) %}
+<a href="{{ visit.location_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">فتح الموقع على الخريطة</a>
+{% else %}<span class="text-muted">لم يتم إرسال موقع</span>{% endif %}</div>
+{% if visit.details %}<div style="grid-column:1/-1;"><div class="text-muted">تفاصيل إضافية</div><div style="background:var(--bg-main);border:1px solid var(--border);border-radius:8px;padding:1rem;line-height:1.7;">{{ visit.details }}</div></div>{% endif %}
+</div></div>
+<div class="card"><div class="card-header"><span class="card-title">الحالة</span></div><div style="padding:1.5rem;">
+<form method="POST" action="{{ url_for('bookings.update_booking_status', booking_id=visit.id) }}"><div class="form-group"><label>تغيير الحالة يدويًا</label><select name="status" class="form-control status-select status-{{ (visit.status.value if visit.status else 'Unknown') | lower | replace(' ', '-') }}">{% for s in all_statuses %}<option value="{{ s.value }}" {% if visit.status == s %}selected{% endif %}>{{ s.value }}</option>{% endfor %}</select></div><button type="submit" class="btn btn-primary" style="width:100%;margin-top:.5rem;">تحديث الحالة</button></form>
+<div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid var(--border);"><div class="text-muted">الحالة الحالية</div><span class="pill pill-{{ (visit.status.value if visit.status else 'Unknown') | lower | replace(' ', '-') }}">{{ visit.status.value if visit.status else 'Unknown' }}</span></div>
+</div></div></div><div style="margin-top:1rem;"><a href="{{ url_for('bookings.list_bookings') }}" class="btn btn-ghost">← رجوع للقائمة</a></div>{% endblock %}

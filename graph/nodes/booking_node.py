@@ -18,7 +18,7 @@ from services.domain.laboratory_service import LaboratoryService
 from utils.history_utils import get_chat_history
 from utils.llm_utils import extract_token_usage
 from utils.text_utils import detect_language_fallback, get_platform_name
-
+from utils.timeutils import now_local
 
 logger = logging.getLogger(__name__)
 
@@ -79,9 +79,7 @@ def booking_node(state: AgentState) -> dict:
     # 4. BUILD SYSTEM PROMPT
     # ==================================================
 
-    current_time = datetime.now().strftime(
-        "Today is %A, %B %d, %Y. Current time is %I:%M %p"
-    )
+    current_time = now_local().strftime("%Y-%m-%d %H:%M:%S %Z")
 
     system_prompt = f"""
 {VISIT_SYSTEM_PROMPT}
@@ -305,8 +303,10 @@ Last bot message:
             booking_data = {
                 "reference_id": booking_reference,
                 "name": tool_args.get("name"),
+                "age": tool_args.get("age"),
                 "phone": tool_args.get("phone_number"),
                 "address": tool_args.get("address"),
+                "location_url": tool_args.get("location_url"),
                 "details": tool_args.get("details"),
                 "date": tool_args.get("date"),
                 "time": tool_args.get("time"),

@@ -207,7 +207,7 @@ def _handle_reviewed_prescription(ocr_result, ocr_usage: dict) -> dict:
 
 
 def _image_result(status: str, ocr_result=None) -> dict:
-    """status: "valid" | "pending" | "spam" | "offer"."""
+    """status: "valid" | "pending" | "spam" | "offer" | "result_receipt"."""
     tests = []
     offers = []
     if ocr_result:
@@ -272,7 +272,7 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
             usage = calc_total_usage({}, ocr_usage=ocr_usage) if ocr_usage else None
         except Exception:
             logger.exception("[PRESCRIPTION INTAKE] Usage calculation failed")
-        count = 2 if (ocr_result.is_prescription or ocr_result.is_offer_or_bundle) else 1
+        count = 2
         consume_subscription(message, usage=usage, count=count)
 
         if usage:
@@ -311,7 +311,9 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
             tests_list = getattr(ocr_result, "tests", [])
             avg_conf = (sum([t.confidence for t in tests_list]) / max(len(tests_list), 1) * 100) if tests_list else 0.0
 
-            if ocr_result.is_offer_or_bundle:
+            if ocr_result.is_result_receipt:
+                summary_status = "RESULT_RECEIPT"
+            elif ocr_result.is_offer_or_bundle:
                 summary_status = "OFFER_BUNDLE"
             elif not ocr_result.is_prescription:
                 summary_status = "NON_PRESCRIPTION"
@@ -340,6 +342,15 @@ def extract_prescription_payload(image_bytes: bytes, message, page) -> dict:
             )
         except Exception as summary_err:
             logger.exception("[prescription_intake] Production summary logging failed: %s", summary_err)
+
+        if ocr_result.is_result_receipt:
+            logger.info("[PRESCRIPTION INTAKE] RESULT_RECEIPT -> labresults")
+            return {
+                "mode": "agent",
+                "text": "[Laboratory result collection receipt received]",
+                "ocr_usage": ocr_usage,
+                "image_result": _image_result("result_receipt"),
+            }
 
         # Step A: Offers may be classified as not a doctor's prescription.
         if ocr_result.is_offer_or_bundle:
