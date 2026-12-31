@@ -3,10 +3,12 @@ software_services/inquiry_service.py
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from models.models import Inquiry, Status, db
+from models.models import Branch, Inquiry, Page, Platform, Status, db
+from sqlalchemy import and_, false, func
 from services.messaging.client_services import ClientService
 from services.domain.page_service import PageService
 from services.shared.platform_service import PlatformService
@@ -43,26 +45,123 @@ class InquiryService:
 
     # ── read ──────────────────────────────────────────────────────────────────
 
-    def get_all_inquiries(self, page=1, per_page=10, search=None, status=None):
-        """Fetch paginated inquiries filtered by search and status. Returns (Pagination or None, message)."""
-        try:
-            query = Inquiry.query
+    @staticmethod
+    def _branch_label(address):
+        full = (address or "").strip()
+        prefix = re.split(r"\s*[-–—]?\s*[0-9٠-٩۰-۹]", full, maxsplit=1)[0].strip()
+        return prefix if len(prefix) > 4 and len(prefix.split()) >= 2 else full
 
-            if search:
-                query = query.filter(
-                    db.or_(
-                        Inquiry.phone_number.ilike(f'%{search}%'),
-                        Inquiry.comes_from.ilike(f'%{search}%'),
-                        Inquiry.services_mentioned.ilike(f'%{search}%'),
-                    )
+    @staticmethod
+    def get_source_catalog():
+        """Current page-to-branch mapping, without loading platform credentials."""
+        branches = [
+            {"id": row.id, "name": InquiryService._branch_label(row.address), "address": row.address}
+            for row in db.session.query(Branch.id, Branch.address).order_by(Branch.id).all()
+        ]
+        names = {row["id"]: row["name"] for row in branches}
+        addresses = {row["id"]: row["address"] for row in branches}
+        rows = (
+            db.session.query(Page.laboratory_id, Platform.name, Page.page_id, Branch.id)
+            .join(Platform, Page.platform_id == Platform.id)
+            .outerjoin(Branch, and_(
+                Branch.id == Page.branch_id,
+                Branch.laboratory_id == Page.laboratory_id,
+            ))
+            .all()
+        )
+        mapping = {}
+        for lab_id, platform, page_id, branch_id in rows:
+            platform = (platform or "").strip().lower()
+            if platform not in ("facebook", "whatsapp") or not page_id:
+                continue
+            key = (lab_id, platform, str(page_id))
+            if key in mapping and mapping[key] != branch_id:
+                # Conflicting platform mappings must never be attributed to a branch.
+                mapping[key] = None
+            else:
+                mapping[key] = branch_id
+        return {"branches": branches, "names": names, "addresses": addresses, "mapping": mapping}
+
+    @staticmethod
+    def attach_source_info(inquiry, source_catalog):
+        """Display-only metadata: do not modify the original routing source."""
+        raw = (inquiry.comes_from or "").strip()
+        parts = raw.split(":", 2)
+        platform = parts[0].strip().lower()
+        inquiry.source_platform = platform if platform in ("facebook", "whatsapp") else ""
+        inquiry.source_label = {
+            "facebook": "Facebook", "whatsapp": "WhatsApp",
+            "manual": "يدوي",
+        }.get(platform, "مصدر آخر" if raw else "—")
+        inquiry.source_branch_id = None
+        inquiry.source_branch_name = None
+        inquiry.source_branch_address = None
+        if len(parts) == 3 and parts[1].strip() and parts[2].strip() and ":" not in parts[2]:
+            key = (inquiry.laboratory_id, platform, parts[2].strip())
+            inquiry.source_branch_id = source_catalog["mapping"].get(key)
+            inquiry.source_branch_name = source_catalog["names"].get(inquiry.source_branch_id)
+            inquiry.source_branch_address = source_catalog["addresses"].get(inquiry.source_branch_id)
+        return inquiry
+
+    @staticmethod
+    def _filtered_query(search=None, status=None, platform=None, branch_id=None,
+                        source_catalog=None):
+        """Apply filters to all database rows before pagination or aggregation."""
+        query = Inquiry.query
+        if search:
+            query = query.filter(db.or_(
+                Inquiry.phone_number.ilike(f"%{search}%"),
+                Inquiry.comes_from.ilike(f"%{search}%"),
+                Inquiry.services_mentioned.ilike(f"%{search}%"),
+            ))
+
+        if status:
+            try:
+                query = query.filter(Inquiry.status == (
+                    status if isinstance(status, Status) else Status(status)
+                ))
+            except ValueError:
+                pass
+
+        # MySQL: source format is platform:sender_id:page_id.
+        # Match complete source fields rather than partial substrings.
+        source_platform = func.lower(func.trim(func.substring_index(Inquiry.comes_from, ":", 1)))
+        if platform:
+            query = query.filter(source_platform == platform)
+
+        if branch_id is not None:
+            if source_catalog is None:
+                source_catalog = InquiryService.get_source_catalog()
+            source_page = func.trim(func.substring_index(Inquiry.comes_from, ":", -1))
+            source_sender = func.trim(func.substring_index(
+                func.substring_index(Inquiry.comes_from, ":", 2), ":", -1
+            ))
+            colon_count = func.length(Inquiry.comes_from) - func.length(
+                func.replace(Inquiry.comes_from, ":", "")
+            )
+            matches = [
+                and_(
+                    Inquiry.laboratory_id == lab_id,
+                    source_platform == channel,
+                    source_page == page_id,
                 )
+                for (lab_id, channel, page_id), mapped_branch in source_catalog["mapping"].items()
+                if mapped_branch == branch_id and (not platform or channel == platform)
+            ]
+            if not matches:
+                return query.filter(false())
+            query = query.filter(
+                colon_count == 2,
+                source_sender != "",
+                db.or_(*matches),
+            )
+        return query
 
-            if status:
-                try:
-                    query = query.filter(Inquiry.status == (status if isinstance(status, Status) else Status(status)))
-                except ValueError:
-                    pass
-
+    def get_all_inquiries(self, page=1, per_page=10, search=None, status=None,
+                          platform=None, branch_id=None, source_catalog=None):
+        """Fetch the filtered page. Existing callers need not pass new filters."""
+        try:
+            query = self._filtered_query(search, status, platform, branch_id, source_catalog)
             query = query.order_by(Inquiry.created_at.desc(), Inquiry.id.desc())
             pagination = query.paginate(page=page, per_page=per_page, error_out=False)
             return pagination, "تم العثور على الاستفسارات"
@@ -109,18 +208,17 @@ class InquiryService:
 
     # ── stats ─────────────────────────────────────────────────────────────────
 
-    def get_stats(self):
-        """Return counts (total/pending/reviewed) plus average OCR confidence as a 0-100 percentage."""
+    def get_stats(self, search=None, platform=None, branch_id=None, source_catalog=None):
+        """Cards respect source/branch/search, independently of the selected status."""
         try:
-            total = Inquiry.query.count()
-            pending = Inquiry.query.filter_by(status=Status.PENDING).count()
-            reviewed = Inquiry.query.filter_by(status=Status.REVIEWED).count()
-
-            from sqlalchemy import func
-            avg_conf = db.session.query(
-                func.avg(Inquiry.confidence_score)
-            ).filter(Inquiry.confidence_score.isnot(None)).scalar()
-
+            query = self._filtered_query(
+                search=search, platform=platform, branch_id=branch_id,
+                source_catalog=source_catalog,
+            )
+            total = query.count()
+            pending = query.filter(Inquiry.status == Status.PENDING).count()
+            reviewed = query.filter(Inquiry.status == Status.REVIEWED).count()
+            avg_conf = query.with_entities(func.avg(Inquiry.confidence_score)).scalar()
             return {
                 "total": total,
                 "pending": pending,
@@ -131,7 +229,8 @@ class InquiryService:
             }
         except Exception:
             logger.exception("[InquiryService.get_stats] Error")
-            return {"total": 0, "pending": 0, "reviewed": 0, "done": 0, "confirmed": 0, "avg_conf": 0.0}
+            return {"total": 0, "pending": 0, "reviewed": 0, "done": 0,
+                    "confirmed": 0, "avg_conf": 0.0}
 
     # ── write ─────────────────────────────────────────────────────────────────
 

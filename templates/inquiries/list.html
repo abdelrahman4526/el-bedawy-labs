@@ -1,212 +1,247 @@
 {% extends 'base.html' %}
 {% block title %}الاستفسارات{% endblock %}
-
 {% block topbar_title %}الاستفسارات{% endblock %}
 {% block topbar_sub %}وصفات مُرسَلة من العملاء{% endblock %}
-
-{% block content %}
-
-<!-- Stats -->
-<div class="stats-grid">
-  <div class="stat-card">
-    <div class="stat-icon si-blue">
-      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path d="M9 12h6M9 16h6M9 8h6M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>
-      </svg>
+{% block topbar_actions %}
+<div class="inq-branch-selector" id="inqBranchSelector" dir="rtl">
+  <button type="button" class="inq-branch-trigger" id="inqBranchTrigger" aria-expanded="false" aria-controls="inqBranchMenu">
+    <span class="inq-branch-icon"><i data-lucide="layers"></i></span>
+    <span class="inq-branch-text">
+      <span class="inq-branch-caption">الفرع الحالي</span>
+      <strong class="inq-branch-value">{% if branch_id %}{{ (branches|selectattr('id','equalto',branch_id)|first).name }}{% else %}جميع الفروع{% endif %}</strong>
+    </span>
+    <i data-lucide="chevron-down" class="inq-branch-arrow"></i>
+  </button>
+  <div class="inq-branch-menu" id="inqBranchMenu" hidden role="region" aria-label="اختيار الفرع">
+    <div class="inq-branch-menu-head">
+      <strong>اختيار الفرع</strong>
+      {% if branch_id %}<button type="button" class="inq-branch-reset" data-branch-reset>إلغاء فلتر الفرع</button>{% endif %}
     </div>
-    <div>
-      <div class="stat-value">{{ stats.total }}</div>
-      <div class="stat-label">إجمالي الاستفسارات</div>
-    </div>
-  </div>
-
-  <div class="stat-card">
-    <div class="stat-icon si-amber">
-      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
-      </svg>
-    </div>
-    <div>
-      <div class="stat-value">{{ stats.pending }}</div>
-      <div class="stat-label">قيد الانتظار</div>
-    </div>
-  </div>
-
-  <div class="stat-card">
-    <div class="stat-icon si-green">
-      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path d="M20 6L9 17l-5-5"/>
-      </svg>
-    </div>
-    <div>
-      <div class="stat-value">{{ stats.reviewed }}</div>
-      <div class="stat-label">تمت المراجعة</div>
-    </div>
-  </div>
-
-  <div class="stat-card">
-    <div class="stat-icon si-blue">
-      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/>
-      </svg>
-    </div>
-    <div>
-      <div class="stat-value">{{ stats.avg_conf }}%</div>
-      <div class="stat-label">متوسط الثقة</div>
+    <label class="inq-branch-search"><i data-lucide="search"></i><input id="inqBranchSearch" type="search" placeholder="ابحث عن فرع..." autocomplete="off" aria-label="البحث عن فرع"></label>
+    <div class="inq-branch-options" id="inqBranchOptions">
+      <button type="button" class="inq-branch-option" data-branch="" aria-pressed="{{ 'false' if branch_id else 'true' }}">
+        <span class="inq-branch-dot"></span><span>جميع الفروع</span><span class="inq-branch-check">✓</span>
+      </button>
+      {% for branch in branches %}
+      <button type="button" class="inq-branch-option" data-branch="{{ branch.id }}" title="{{ branch.address }}" aria-pressed="{{ 'true' if branch_id == branch.id else 'false' }}">
+        <span class="inq-branch-dot inq-tone-{{ (branch.id - 1) % 8 }}"></span><span>{{ branch.name }}</span><span class="inq-branch-check">✓</span>
+      </button>
+      {% endfor %}
+      <div id="inqBranchEmpty" class="inq-branch-empty" hidden>لا توجد فروع مطابقة</div>
     </div>
   </div>
 </div>
+{% endblock %}
 
-<!-- Toolbar -->
+{% block head %}
+{{ super() }}
+<style>
+.inq-branch-selector,.inq-branch-menu{--inq-green:#087e65;--inq-border:#dfe8e4;--inq-muted:#73877e;font-family:inherit;color:#203a31;direction:rtl}
+.inq-branch-selector *,.inq-branch-menu *{box-sizing:border-box}
+.inq-branch-selector [hidden],.inq-branch-menu[hidden],.inq-branch-menu [hidden],#inqBranchFallback[hidden]{display:none!important}
+.inq-branch-trigger{display:flex;align-items:center;gap:10px;min-width:196px;max-width:285px;padding:7px 10px;background:#fff;border:1px solid var(--inq-border);border-radius:11px;box-shadow:0 2px 5px #12342608;color:inherit;cursor:pointer;font:inherit;text-align:right}
+.inq-branch-trigger:hover,.inq-branch-trigger[aria-expanded=true]{border-color:#82b8a8;box-shadow:0 0 0 3px #087e6510}
+.inq-branch-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#e6f4ee;color:var(--inq-green);flex:none}
+.inq-branch-icon svg{width:20px;height:20px}
+.inq-branch-text{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.inq-branch-caption{font-size:10px;color:var(--inq-muted)}
+.inq-branch-value{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inq-branch-arrow{width:16px;height:16px;flex:none;color:var(--inq-muted)}
+.inq-branch-trigger[aria-expanded=true] .inq-branch-arrow{transform:rotate(180deg)}
+.inq-branch-menu{position:fixed;z-index:1050;width:292px;max-width:calc(100vw - 16px);overflow:hidden;padding:10px;background:#fff;border:1px solid var(--inq-border);border-radius:12px;box-shadow:0 15px 38px #102d2526;display:flex;flex-direction:column;gap:7px}
+.inq-branch-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px;font-size:13px}
+.inq-branch-reset{border:0;background:transparent;color:var(--inq-green);padding:4px;font:inherit;font-size:11px;cursor:pointer}
+.inq-branch-search{display:flex;align-items:center;gap:7px;padding:8px 10px;background:#f5f8f7;border:1px solid #e4ebe7;border-radius:8px;flex:none}
+.inq-branch-search svg{width:15px;height:15px;flex:none;color:var(--inq-muted)}
+.inq-branch-search input{border:0;background:transparent;outline:0;width:100%;min-width:0;font:inherit;font-size:12px;color:inherit}
+.inq-branch-options{display:flex;flex-direction:column;gap:3px;overflow-y:auto;min-height:0}
+.inq-branch-option{display:flex;align-items:center;gap:9px;min-height:39px;flex:none;padding:9px 8px;border:0;border-radius:7px;background:#fff;color:#415b50;text-align:right;font:inherit;font-size:12px;cursor:pointer}
+.inq-branch-option:hover{background:#f4f8f6}
+.inq-branch-option[aria-pressed=true]{background:#e7f4ee;color:var(--inq-green);font-weight:800}
+.inq-branch-option span:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}
+.inq-branch-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--inq-tone,#087e65);margin:0 4px}
+.inq-branch-check{width:16px;flex:none;color:var(--inq-green);visibility:hidden}
+.inq-branch-option[aria-pressed=true] .inq-branch-check{visibility:visible}
+.inq-branch-empty{padding:12px;text-align:center;color:var(--inq-muted);font-size:12px}
+.inq-tone-0{--inq-tone:#245ca5}.inq-tone-1{--inq-tone:#7350a0}.inq-tone-2{--inq-tone:#926025}.inq-tone-3{--inq-tone:#087e65}.inq-tone-4{--inq-tone:#b34e70}.inq-tone-5{--inq-tone:#3e6b91}.inq-tone-6{--inq-tone:#876c26}.inq-tone-7{--inq-tone:#526f38}
+.inq-origin{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;padding:5px 10px;border-radius:20px;white-space:nowrap;background:#f0f3f2;color:#596b64}
+.inq-origin.whatsapp{color:#087e65;background:#e6f4ed}.inq-origin.facebook{color:#245ca5;background:#eaf1ff}
+.inq-origin-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.inq-branch-tag{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:7px;background:#f1f5f8;color:var(--inq-tone,#657673);font-weight:700;font-size:.77rem;white-space:normal}
+.inq-branch-tag:before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%;flex:none}
+.inq-filter-form{flex-wrap:wrap;gap:.65rem!important}
+.inq-filter-form .search-box{flex:1 1 220px;min-width:0}
+.inq-filter-form select{flex:0 1 170px;min-width:130px}
+#inqBranchFallback{display:flex;justify-content:flex-end;margin-bottom:1rem;direction:rtl}
+@media(max-width:760px){.inq-branch-trigger{min-width:160px;max-width:220px}.inq-filter-form select{flex:1 1 130px}.inq-filter-form .search-box{flex:1 1 100%}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="inqBranchFallback" hidden></div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:1rem">{{ msg }}</div>{% endfor %}
+{% endwith %}
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon si-blue"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6M9 16h6M9 8h6M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg></div>
+    <div><div class="stat-value">{{ stats.total }}</div><div class="stat-label">إجمالي الاستفسارات</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-amber"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+    <div><div class="stat-value">{{ stats.pending }}</div><div class="stat-label">قيد الانتظار</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-green"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>
+    <div><div class="stat-value">{{ stats.reviewed }}</div><div class="stat-label">تمت المراجعة</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon si-blue"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg></div>
+    <div><div class="stat-value">{{ stats.avg_conf }}%</div><div class="stat-label">متوسط الثقة</div></div>
+  </div>
+</div>
+
 <div class="toolbar">
-  <form method="GET" action="{{ url_for('inquiries.list_inquiries') }}" class="toolbar-filters">
+  <form method="GET" action="{{ url_for('inquiries.list_inquiries') }}" class="toolbar-filters inq-filter-form" id="inqFilterForm">
+    <input type="hidden" name="branch_id" id="inqBranchId" value="{{ branch_id }}">
     <div class="search-box">
-      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-      </svg>
-      <input
-        type="text"
-        name="search"
-        placeholder="بحث برقم الهاتف أو المصدر..."
-        value="{{ search }}"
-        class="search-input"
-      >
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" name="search" placeholder="بحث برقم الهاتف أو المصدر أو التحليل..." value="{{ search }}" class="search-input">
     </div>
-
-    <select name="status" class="form-control" style="width:160px" onchange="this.form.submit()">
+    <select name="platform" id="inqPlatform" class="form-control" aria-label="المنصة">
+      <option value="">كل المنصات</option>
+      <option value="whatsapp" {% if platform == 'whatsapp' %}selected{% endif %}>WhatsApp</option>
+      <option value="facebook" {% if platform == 'facebook' %}selected{% endif %}>Facebook</option>
+    </select>
+    <select name="status" class="form-control" onchange="this.form.requestSubmit()" aria-label="الحالة">
       <option value="">كل الحالات</option>
       {% for s in statuses %}
       <option value="{{ s.value }}" {% if status == s.value %}selected{% endif %}>{{ s.value }}</option>
       {% endfor %}
     </select>
-
     <button type="submit" class="btn btn-primary">بحث</button>
-    {% if search or status %}
-    <a href="{{ url_for('inquiries.list_inquiries') }}" class="btn btn-ghost">مسح</a>
+    {% if search or status or branch_id or platform %}
+    <a href="{{ url_for('inquiries.list_inquiries', branch_id='', platform='') }}" class="btn btn-ghost" id="inqClearFilters">مسح الفلاتر</a>
     {% endif %}
   </form>
 </div>
 
-<!-- Table -->
 <div class="card">
   <div class="card-header">
     <span class="card-title">قائمة الاستفسارات</span>
     <span class="text-muted" style="font-size:.85rem">{{ pagination.total }} نتيجة</span>
   </div>
-
   <div class="table-wrapper">
     <table class="table">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>رقم الهاتف</th>
-          <th>المصدر</th>
-          <th>الخدمات المذكورة</th>
-          <th>نسبة الثقة</th>
-          <th>الحالة</th>
-          <th>التاريخ</th>
-          <th>إجراءات</th>
-        </tr>
-      </thead>
+      <thead><tr><th>#</th><th>رقم الهاتف</th><th>المصدر</th><th>الفرع</th><th>الخدمات المذكورة</th><th>نسبة الثقة</th><th>الحالة</th><th>التاريخ</th><th>إجراءات</th></tr></thead>
       <tbody>
         {% for inq in inquiries %}
         <tr>
           <td class="text-muted">{{ inq.id }}</td>
-
-          <td>
-            <span style="font-weight:600">{{ inq.phone_number or '—' }}</span>
-          </td>
-
-          <td>
-            <span class="pill pill-reviewed">{{ inq.comes_from or '—' }}</span>
-          </td>
-
-          <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            {{ inq.services_mentioned or '—' }}
-          </td>
-
-          <!-- Confidence bar -->
+          <td><span style="font-weight:600">{{ inq.phone_number or '—' }}</span></td>
+          <td><span class="inq-origin {{ inq.source_platform }}" title="{{ inq.comes_from or '' }}"><span class="inq-origin-dot"></span>{{ inq.source_label }}</span></td>
+          <td>{% if inq.source_branch_id and inq.source_branch_name %}<span class="inq-branch-tag inq-tone-{{ (inq.source_branch_id - 1) % 8 }}" title="{{ inq.source_branch_address }}">{{ inq.source_branch_name }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td title="{{ inq.services_mentioned or '' }}" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ inq.services_mentioned or '—' }}</td>
           <td style="min-width:130px">
             {% if inq.confidence_score is not none %}
               {% set pct = (inq.confidence_score * 100) | int %}
-              {% if pct >= 70 %}{% set cls = 'conf-high' %}
-              {% elif pct >= 40 %}{% set cls = 'conf-mid' %}
-              {% else %}{% set cls = 'conf-low' %}{% endif %}
-              <div class="conf-bar">
-                <div class="conf-track">
-                  <div class="conf-fill {{ cls }}" data-pct="{{ pct }}"></div>
-                </div>
-                <span class="conf-val">{{ pct }}%</span>
-              </div>
-            {% else %}
-              <span class="text-muted">—</span>
-            {% endif %}
+              {% if pct >= 70 %}{% set cls = 'conf-high' %}{% elif pct >= 40 %}{% set cls = 'conf-mid' %}{% else %}{% set cls = 'conf-low' %}{% endif %}
+              <div class="conf-bar"><div class="conf-track"><div class="conf-fill {{ cls }}" data-pct="{{ pct }}"></div></div><span class="conf-val">{{ pct }}%</span></div>
+            {% else %}<span class="text-muted">—</span>{% endif %}
           </td>
-
-          <!-- Status pill + inline update -->
           <td>
             <form method="POST" action="{{ url_for('inquiries.update_inquiry_status', inquiry_id=inq.id) }}">
-              <select
-                name="status"
-                onchange="this.form.submit()"
-                class="status-select status-{{ (inq.status.value if inq.status else "Unknown") | lower | replace(' ', '-') }}"
-              >
-                {% for s in statuses %}
-                <option value="{{ s.value }}" {% if inq.status == s %}selected{% endif %}>{{ s.value }}</option>
-                {% endfor %}
+              <select name="status" onchange="this.form.submit()" class="status-select status-{{ (inq.status.value if inq.status else 'Unknown') | lower | replace(' ', '-') }}">
+                {% for s in statuses %}<option value="{{ s.value }}" {% if inq.status == s %}selected{% endif %}>{{ s.value }}</option>{% endfor %}
               </select>
             </form>
           </td>
-
-          <td class="text-muted">
-            {{ inq.created_at.strftime('%Y-%m-%d') if inq.created_at else '—' }}
-          </td>
-
-          <td>
-            <div style="display:flex;gap:.4rem">
-              <a href="{{ url_for('inquiries.inquiry_detail', inquiry_id=inq.id) }}" class="btn btn-ghost btn-sm">مراجعة</a>
-              
-            </div>
-          </td>
+          <td class="text-muted">{{ inq.created_at.strftime('%Y-%m-%d') if inq.created_at else '—' }}</td>
+          <td><div style="display:flex;gap:.4rem"><a href="{{ url_for('inquiries.inquiry_detail', inquiry_id=inq.id, **filters) }}" class="btn btn-ghost btn-sm">مراجعة</a></div></td>
         </tr>
         {% else %}
-        <tr>
-          <td colspan="8" style="text-align:center;padding:2.5rem;color:var(--text-muted)">
-            لا توجد استفسارات
-          </td>
-        </tr>
+        <tr><td colspan="9" style="text-align:center;padding:2.5rem;color:var(--text-muted)">لا توجد استفسارات مطابقة</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-
-  <!-- Pagination -->
   {% if pagination.pages > 1 %}
   <div class="pagination">
-    {% if pagination.has_prev %}
-      <a href="{{ url_for('inquiries.list_inquiries', page=pagination.prev_num, search=search, status=status) }}" class="page-btn">→</a>
-    {% endif %}
+    {% if pagination.has_prev %}<a href="{{ url_for('inquiries.list_inquiries', page=pagination.prev_num, search=search, status=status, branch_id=branch_id, platform=platform) }}" class="page-btn">→</a>{% endif %}
     {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
-      {% if p %}
-        <a href="{{ url_for('inquiries.list_inquiries', page=p, search=search, status=status) }}"
-           class="page-btn {% if p == pagination.page %}active{% endif %}">{{ p }}</a>
-      {% else %}
-        <span class="page-btn" style="opacity:.4">…</span>
-      {% endif %}
+      {% if p %}<a href="{{ url_for('inquiries.list_inquiries', page=p, search=search, status=status, branch_id=branch_id, platform=platform) }}" class="page-btn {% if p == pagination.page %}active{% endif %}">{{ p }}</a>{% else %}<span class="page-btn" style="opacity:.4">…</span>{% endif %}
     {% endfor %}
-    {% if pagination.has_next %}
-      <a href="{{ url_for('inquiries.list_inquiries', page=pagination.next_num, search=search, status=status) }}" class="page-btn">←</a>
-    {% endif %}
+    {% if pagination.has_next %}<a href="{{ url_for('inquiries.list_inquiries', page=pagination.next_num, search=search, status=status, branch_id=branch_id, platform=platform) }}" class="page-btn">←</a>{% endif %}
   </div>
   {% endif %}
 </div>
-
 {% endblock %}
 
 {% block scripts %}
 <script>
-  document.querySelectorAll('.conf-fill[data-pct]').forEach(el => {
-    el.style.width = el.dataset.pct + '%';
+(()=>{
+  document.querySelectorAll('.conf-fill[data-pct]').forEach(el=>{el.style.width=el.dataset.pct+'%';});
+  const form=document.getElementById('inqFilterForm'), branch=document.getElementById('inqBranchId'), platform=document.getElementById('inqPlatform');
+  const storageKey={{ filter_storage_key|tojson }};
+  const choices={{ branches|tojson }};
+  const validBranch=value=>choices.some(b=>String(b.id)===value);
+  const validPlatform=value=>['facebook','whatsapp'].includes(value);
+  function read(key){try{return localStorage.getItem(storageKey+':'+key)||'';}catch{return '';}}
+  function write(key,value){try{if(value)localStorage.setItem(storageKey+':'+key,value);else localStorage.removeItem(storageKey+':'+key);}catch{}}
+  const url=new URL(location.href);
+  let restored=false;
+  if(url.searchParams.has('branch_id'))write('branch',branch.value);
+  else if(validBranch(read('branch'))){url.searchParams.set('branch_id',read('branch'));restored=true;}
+  if(url.searchParams.has('platform'))write('platform',platform.value);
+  else if(validPlatform(read('platform'))){url.searchParams.set('platform',read('platform'));restored=true;}
+  if(restored){url.searchParams.set('page','1');location.replace(url.toString());return;}
+  form.addEventListener('submit',()=>{write('branch',branch.value);write('platform',platform.value);});
+  platform.addEventListener('change',()=>form.requestSubmit());
+  const clear=document.getElementById('inqClearFilters');
+  if(clear)clear.addEventListener('click',()=>{write('branch','');write('platform','');});
+  const selector=document.getElementById('inqBranchSelector'), menu=document.getElementById('inqBranchMenu'), trigger=document.getElementById('inqBranchTrigger');
+  const search=document.getElementById('inqBranchSearch'), options=document.getElementById('inqBranchOptions');
+  if(!selector||!menu||!trigger)return;
+  const home=selector.parentElement, fallback=document.getElementById('inqBranchFallback');
+  document.body.append(menu);
+  function position(){
+    if(menu.hidden)return;
+    const r=trigger.getBoundingClientRect(), below=innerHeight-r.bottom-14, above=r.top-14, flip=below<220&&above>below;
+    menu.style.maxHeight=Math.max(100,flip?above:below)+'px';
+    menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+'px';
+    menu.style.top=(flip?Math.max(8,r.top-menu.offsetHeight-7):r.bottom+7)+'px';
+  }
+  function close(focus=false){menu.hidden=true;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus();}
+  function filterChoices(){
+    const term=search.value.trim().toLocaleLowerCase();let count=0;
+    for(const option of options.querySelectorAll('[data-branch]')){
+      const match=(option.textContent+' '+option.title).toLocaleLowerCase().includes(term);
+      option.hidden=!match;if(match)count++;
+    }
+    document.getElementById('inqBranchEmpty').hidden=count!==0;position();
+  }
+  trigger.addEventListener('click',()=>{
+    if(!menu.hidden){close(true);return;}
+    search.value='';filterChoices();menu.hidden=false;trigger.setAttribute('aria-expanded','true');position();search.focus();
   });
+  search.addEventListener('input',filterChoices);
+  menu.addEventListener('click',e=>{
+    const option=e.target.closest('[data-branch],[data-branch-reset]');
+    if(!option)return;
+    const value=option.dataset.branch||'';
+    if(value===branch.value){close(true);return;}
+    branch.value=value;write('branch',value);close();form.requestSubmit();
+  });
+  document.addEventListener('click',e=>{if(!menu.hidden&&!selector.contains(e.target)&&!menu.contains(e.target))close();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){e.preventDefault();close(true);}});
+  function ensureVisible(){
+    if(selector.parentElement!==home){home.append(selector);fallback.hidden=true;}
+    if(!selector.getClientRects().length){fallback.hidden=false;fallback.append(selector);}
+  }
+  ensureVisible();
+  window.addEventListener('resize',()=>{close();ensureVisible();});
+  window.addEventListener('scroll',position,true);
+})();
 </script>
 {% endblock %}
